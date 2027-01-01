@@ -1,0 +1,29 @@
+# 验证手机浏览器同类的跨域净值加载路径。
+name: 浏览器净值接口测试
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/compare.js'
+      - 'tests/nav-browser-smoke.js'
+      - '.github/workflows/nav-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 安装浏览器测试依赖
+        run: |
+          npm install --prefix "$RUNNER_TEMP/nav-test" playwright
+          "$RUNNER_TEMP/nav-test/node_modules/.bin/playwright" install --with-deps chromium
+      - name: 验证真实净值
+        env:
+          NODE_PATH: ${{ runner.temp }}/nav-test/node_modules
+        run: node tests/nav-browser-smoke.js
