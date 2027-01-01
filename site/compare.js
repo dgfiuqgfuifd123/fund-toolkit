@@ -9,7 +9,7 @@ const money=x=>x.toLocaleString('zh-CN',{maximumFractionDigits:0});
 const storageKey='fund-toolkit.baskets.v2';
 const hiddenKey='fund-toolkit.hidden-templates.v1';
 const sample={'017641':100/3,'161130':100/3,'000216':100/3};
-let data, presets, funds, basket={}, saved={}, hidden=[], csv=[], memoryOnly=false;
+let data, presets, funds, basket={}, saved={}, hidden=[], csv=[], memoryOnly=false, renderView=()=>{}, methodName='', fundPage=0;
 function guard(fn){
   $('notice').textContent=''; $('command').textContent='';
   try{fn()}catch(e){$('notice').textContent=e.message}
@@ -130,6 +130,72 @@ function fairCards(where,rows){
     where.append(group);
   }
 }
+function metricCard(title,m,extra=[]){
+  const card=node('div');card.className='fairCard';card.append(node('strong',title));
+  const main=node('div');main.className='fairMetrics';
+  for(const [label,value] of [['年化收益',m?pct(m.annual):''],['最大回撤',m?pct(m.dd):''],['10万元终值',m?money(m.final):'']]){
+    const item=node('div');item.append(node('small',label),node('b',value||'—'));main.append(item);
+  }
+  card.append(main);
+  const details=node('details');details.append(node('summary','展开详情'));
+  const box=node('div');box.className='fairExtra';
+  for(const [label,value] of [...(m?[['波动率',pct(m.vol)],['夏普',decimal(m.sharpe)],['回撤峰值日',m.ddStart],
+    ['回撤谷值日',m.ddEnd],['最差单年',m.worstYear?m.worstYear+' '+pct(m.worst):'—'],
+    ['累计收益',pct(m.total)],['起始',m.start],['截止',m.end]]:[]),...extra]){
+    const item=node('div');item.append(node('small',label),node('span',value||'—'));box.append(item);
+  }
+  details.append(box);card.append(details);return card;
+}
+function viewResults(p,sets,codes){
+  const years=Number($('period').value), ds=Engine.windowDates(p.common,years);
+  const combos=$('comboCards'), singles=$('fundCards'), methods=$('methodCards');
+  combos.replaceChildren();singles.replaceChildren();methods.replaceChildren();
+  $('plot').hidden=!ds.length;
+  if(!ds.length){
+    for(const box of [combos,singles,methods])box.append(node('p','共同净值历史不足所选年限。'));
+    return;
+  }
+  const lines=[];
+  for(const [name,b] of Object.entries(sets)){
+    const m=Engine.simulate(p,b,ds);combos.append(metricCard(name,m));lines.push([name,m.values]);
+  }
+  plot(ds,lines);
+  const pageSize=4, pages=Math.ceil(codes.length/pageSize);
+  fundPage=Math.min(fundPage,pages-1);
+  if(pages>1){
+    const controls=node('div');controls.className='pair';
+    const prev=btn('上一页',()=>{fundPage--;renderView()});
+    const next=btn('下一页',()=>{fundPage++;renderView()});
+    prev.disabled=fundPage===0;next.disabled=fundPage===pages-1;
+    controls.append(prev,node('span',(fundPage+1)+' / '+pages),next);singles.append(controls);
+  }
+  for(const c of codes.slice(fundPage*pageSize,(fundPage+1)*pageSize)){
+    const f=p.info[c],m=Engine.metrics(ds,Engine.single(p,c,ds));
+    const ownDates=Engine.windowDates(p.dates[c],years);
+    const own=ownDates.length?Engine.metrics(ownDates,Engine.single(p,c,ownDates)):null;
+    const extra=[['成立日',f.inception||'未核实'],
+      [years?'各自近 '+years+' 年年化':'各自首条净值以来年化',own?pct(own.annual):'—'],
+      ['币种口径',overseas(f)?'人民币净值含汇率影响':'人民币净值']];
+    if(/ETF/i.test(f.name)&&!f.name.includes('联接')){
+      const e=Engine.etf(data,p,c,ds);
+      extra.push(['价格收益',e?pct(e.price):'暂无同日价格'],['净值收益',e?pct(e.unit):'—'],
+        ['收益差',e?pct(e.gap):'—'],['期初 / 期末溢价',e?pct(e.open)+' / '+pct(e.close):'—']);
+    }
+    singles.append(metricCard(c+' '+f.name,m,extra));
+  }
+  const names=Object.keys(sets);
+  if(!names.includes(methodName))methodName=names[0];
+  if(names.length>1){
+    const select=node('select');select.className='methodSelect';select.setAttribute('aria-label','选择比较的组合');
+    for(const n of names)select.add(new Option(n,n));
+    select.value=methodName;select.onchange=()=>{methodName=select.value;renderView()};methods.append(select);
+  }
+  const b=sets[methodName];
+  for(const staged of [false,true])for(const annual of [false,true]){
+    const m=Engine.simulate(p,b,ds,annual,staged);
+    methods.append(metricCard((staged?'12个月定投':'一次投入')+' · '+(annual?'每年再平衡':'不再平衡'),m));
+  }
+}
 function plot(ds,lines){
   const canvas=$('plot'), ctx=canvas.getContext('2d'),w=canvas.width;
   const colors=['#6de3c0','#91b5ff','#ffca76','#cb9dfa','#f68f99','#4ad2ec','#f6ac72','#a3eb8a','#89a2d0','#dc8ca7','#6fbcb6','#e2905b','#a0c8f4','#fee28c','#b9a6fc','#82dea3'];
@@ -168,7 +234,7 @@ function run(compare=false){
     $('command').textContent='cd "$HOME/交易/fund-toolkit" && .venv-local/bin/python -m fund_toolkit.market '+missing.join(' ');
     throw Error('还缺 '+missing.join('、')+' 的历史。请在 Mac 终端执行下方命令，再打开新页面或导入 data/market.json。');
   }
-  const p=Engine.prepare(data,codes),ds=p.common,out=$('metrics');
+  const p=Engine.prepare(data,codes),ds=p.common,out=node('div');
   const label=compare?'A / B / C 同期比较':($('name').value.trim()||'自选组合');
   $('title').textContent=label;
   $('range').textContent=ds[0]+' 至 '+ds.at(-1)+' · '+ds.length+' 个共同净值日 · 初始权重，一次投入，不再平衡';
@@ -176,14 +242,9 @@ function run(compare=false){
   const base=Object.entries(sets).map(([n,b])=>[n,Engine.simulate(p,b,ds)]);
   const best=base.filter(([,m])=>m.sharpe!=null).sort((a,b)=>b[1].sharpe-a[1].sharpe)[0];
   const [leader,m]=best||base[0];
-  $('kpis').replaceChildren();
-  for (const [key,value] of [['年化收益',pct(m.annual)],['最大回撤',pct(m.dd)],['夏普比率',decimal(m.sharpe)||'—'],['10 万元终值',money(m.final)]]){
-    const k=node('div');k.append(node('small',key),value);$('kpis').append(k);
-  }
-  if (compare) $('range').textContent+=' · 下列四项为 '+leader;
+  renderView=()=>viewResults(p,sets,codes);
+  $('period').value='0';methodName='';fundPage=0;selectTab('combo');
   const lines=base.map(([n,r])=>[n,r.values]);
-  if(!compare)for(const c of codes)lines.push([c+' '+p.info[c].name,Engine.single(p,c,ds)]);
-  plot(ds,lines);
   const short=[0,1,3,5], period=y=>y?'近 '+y+' 年':'全共同区间';
   const scenario=[];
   for(const [n,b] of Object.entries(sets)){
@@ -223,7 +284,7 @@ function run(compare=false){
   const report=$('report');report.replaceChildren(node('h3',label+' · 历史回测结论'));
   const say=t=>{report.append(node('p',t));csv.push([t])};
   say(ds[0]+' 至 '+ds.at(-1)+'，共 '+ds.length+' 个共同净值日。一次投入 10 万元，初始配比后持有。');
-  table(report,'基准情景',['组合','年化','最大回撤','回撤峰值日','回撤谷值日','波动率','夏普','终值（元）'],base.map(([n,r])=>[n,pct(r.annual),pct(r.dd),pct(r.vol),decimal(r.sharpe),money(r.final)]),false);
+  table(report,'基准情景',['组合','年化','最大回撤','回撤峰值日','回撤谷值日','波动率','夏普','终值（元）'],base.map(([n,r])=>[n,pct(r.annual),pct(r.dd),r.ddStart,r.ddEnd,pct(r.vol),decimal(r.sharpe),money(r.final)]),false);
   if(compare)say(best?leader+' 的同期夏普最高，为 '+decimal(m.sharpe)+'。样本只覆盖各组合均有数据的时期，无法据此判断长期优劣。':'波动率不足以比较夏普。');
   else say('初始权重为 '+codes.map(c=>c+' '+Number(basket[c].toFixed(4))+'%').join('、')+'。');
   const yr=Engine.windowDates(ds,1);
@@ -242,8 +303,27 @@ function run(compare=false){
   say('存在幸存者偏差，未纳入已清盘基金。历史排名不代表未来，10% 是目标，无收益保证。');
   csv.push([],['日期',...lines.map(([n])=>n+' 净值')]);
   ds.forEach((d,i)=>csv.push([d,...lines.map(([,v])=>(v[i]/1e5).toFixed(8))]));
-  $('output').hidden=false;$('empty').hidden=true;
+  $('output').hidden=false;$('empty').hidden=true;renderView();
 }
+function selectTab(name){
+  for(const n of ['combo','funds','methods']){
+    const active=n===name;
+    $('tab-'+n).setAttribute('aria-selected',String(active));
+    $('tab-'+n).tabIndex=active?0:-1;
+    $('panel-'+n).hidden=!active;
+  }
+}
+for(const n of ['combo','funds','methods']){
+  $('tab-'+n).onclick=()=>selectTab(n);
+  $('tab-'+n).onkeydown=e=>{
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+    e.preventDefault();
+    const names=['combo','funds','methods'],i=names.indexOf(n);
+    const next=e.key==='Home'?names[0]:e.key==='End'?names[2]:names[(i+(e.key==='ArrowRight'?1:2))%3];
+    selectTab(next);$('tab-'+next).focus();
+  };
+}
+$('period').onchange=()=>guard(()=>renderView());
 function download(url,file){
   const a=node('a');a.href=url;a.download=file;document.body.append(a);a.click();a.remove();
   if(url.startsWith('blob:'))setTimeout(()=>URL.revokeObjectURL(url),2000);
