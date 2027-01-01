@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'site/compare.js'
+      - 'site/**'
       - 'tests/nav-browser-smoke.js'
       - '.github/workflows/nav-smoke.yml'
   workflow_dispatch:
@@ -26,4 +26,9 @@ jobs:
       - name: 验证真实净值
         env:
           NODE_PATH: ${{ runner.temp }}/nav-test/node_modules
-        run: node tests/nav-browser-smoke.js
+        run: |
+          node tests/engine.test.js
+          node tests/compare-ui.test.js
+          git fetch --depth=1 origin fund-toolkit-data
+          git show FETCH_HEAD:snapshot.json > "$RUNNER_TEMP/market.json"
+          node tests/nav-browser-smoke.js "$RUNNER_TEMP/market.json"

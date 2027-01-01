@@ -106,9 +106,10 @@ def status_name(raw):
     return "未知"
 
 
-def monitor_purchase(db, codes):
+def monitor_purchase(db, codes, frame=None):
     """保存申购状态快照，比较上次状态和限额。"""
-    frame = source.purchase()
+    if frame is None:
+        frame = source.purchase()
     records = {source.code(r["基金代码"]): r for _,r in frame.iterrows()}
     output = []
     for symbol in map(source.code, codes):

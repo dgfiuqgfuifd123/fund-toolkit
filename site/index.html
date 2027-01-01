@@ -1,26 +1,13 @@
 <!doctype html>
-<!-- 公开数据预览页，展示基金目录和监控结果。 -->
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
+<!-- 按地址切换基金目录、详情、自选与申购限额。 -->
+<html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>基金工具 · 数据监控</title>
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
-<main>
-<p>公开市场数据 · 持仓配置仅在本地显示</p>
-<h1>基金数据监控</h1>
-<a style="color:#68e3be" href="monitor.html">限额与溢价 →</a>
-<a style="color:#68e3be" href="compare.html">基金对比与组合回测 →</a>
-<p id="updated">正在读取公开数据…</p>
-<section><h2>申购状态</h2><div id="purchase"></div></section>
-<section><h2>ETF 溢价</h2><div id="premium"></div></section>
-<section><h2>基金目录</h2>
-<label>代码或名称 <input id="query" placeholder="输入代码或名称"></label>
-<label>类型 <select id="kind"><option value="">全部</option></select></label>
-<div id="results"></div></section>
-</main>
-<script src="app.js"></script>
-</body>
-</html>
+<title>基金工具 · 基金搜索与自选</title><link rel="stylesheet" href="compare.css"></head>
+<body data-home="search"><main class="explore">
+<header><strong><i></i> fund-toolkit</strong><span id="stamp">正在读取行情…</span></header>
+<nav><a href="#search">基金搜索</a><a href="#watch">自选</a><a href="compare.html">组合回测</a><a href="#limits">申购限额</a></nav>
+<section id="finder"><h1>基金搜索</h1>
+<div class="pair"><input type="search" autocomplete="off" id="query" aria-label="基金代码或名称" placeholder="输入代码或基金名称">
+<select id="kind" aria-label="基金类型"><option value="">全部类型</option></select></div></section>
+<p id="message" role="status"></p><div id="view"></div>
+</main><script src="engine.js"></script><script src="app.js"></script><script src="monitor.js"></script></body></html>

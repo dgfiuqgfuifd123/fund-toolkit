@@ -3,14 +3,14 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>基金对比与组合回测 · fund-toolkit</title>
+<title>组合回测 · fund-toolkit</title>
 <link rel="stylesheet" href="compare.css">
 </head>
 <body>
 <main>
-<header><strong><i></i> fund-toolkit</strong><span id="stamp">读取本地行情中…</span></header>
-<nav><a href="./">首页</a><a href="compare.html">基金对比</a><a href="monitor.html">限额与溢价</a></nav>
-<div class="intro"><div><h1>基金对比与组合回测</h1><p>初始资金 100,000 元 · 人民币计价 · 共同净值日</p></div>
+<header><strong><i></i> fund-toolkit</strong><span id="stamp">读取行情中…</span></header>
+<nav><a href="./">首页</a><a href="monitor.html#search">基金搜索</a><a href="monitor.html#watch">自选</a><a aria-current="page" href="compare.html">组合回测</a><a href="monitor.html">申购限额</a></nav>
+<div class="intro"><div><h1>组合回测</h1><p>初始资金 100,000 元 · 人民币计价 · 共同净值日</p></div>
 <label class="btn">导入行情 JSON<input id="upload" type="file" accept=".json" hidden></label></div>
 <div class="layout">
 <aside>
@@ -19,10 +19,12 @@
 <div id="savedButtons"></div>
 <div id="templateBox">
 <div id="presets"></div>
-<button id="restoreTemplates" hidden>恢复隐藏的模板</button>
+<button id="restoreTemplates" hidden>恢复预置模板</button>
 </div>
 <button id="compareSelected" class="go" disabled>同窗口比较（0 / 5）</button>
 <p>勾选 2 至 5 个篮子或模板，按共同净值日比较。</p>
+<details id="watchPicker"><summary>从自选加入</summary>
+<div id="watchOptions"></div><button id="addWatch">加入篮子</button></details>
 <label for="q">全市场搜索</label>
 <div class="pair"><input id="q" type="search" placeholder="代码或基金名称" autocomplete="off"><select id="kind" aria-label="基金类型"><option value="">全部类型</option></select></div>
 <div id="hits"></div><div id="members"></div>
@@ -35,21 +37,12 @@
 <div id="output" hidden>
 <div class="pair"><h2 id="title"></h2><div><button id="csv">导出 CSV</button> <button id="png">导出 PNG</button></div></div>
 <p id="range"></p>
-<div class="resultTabs" role="tablist" aria-label="回测结果">
-<button id="tab-combo" role="tab" aria-selected="true" aria-controls="panel-combo">组合对比</button>
-<button id="tab-funds" role="tab" aria-selected="false" aria-controls="panel-funds">单只基金</button>
-<button id="tab-methods" role="tab" aria-selected="false" aria-controls="panel-methods">投入方式</button>
-</div>
-<label class="periodLabel" for="period">曲线 / 投入方式区间</label>
-<select id="period"><option value="0">全共同区间</option><option value="1">近 1 年</option><option value="2">近 2 年</option><option value="3">近 3 年</option><option value="5">近 5 年</option></select>
-<section id="panel-combo" role="tabpanel" aria-labelledby="tab-combo">
-<div id="comboCards"></div>
-<h3>累计净值曲线 <small>起点为 1</small></h3>
 <div id="plotLegend" class="plotLegend" aria-label="曲线图例"></div>
-<canvas id="plot" width="1500" height="800" aria-label="归一化净值对比曲线"></canvas>
-</section>
-<section id="panel-funds" role="tabpanel" aria-labelledby="tab-funds" hidden><div id="fundCards"></div></section>
-<section id="panel-methods" role="tabpanel" aria-labelledby="tab-methods" hidden><div id="methodCards"></div></section>
+<canvas id="plot" width="1500" height="800" aria-label="组合累计净值曲线"></canvas>
+<section class="verdict"><small>全共同区间 · 历史结论</small><p id="conclusion"></p></section>
+<h3>分区间表现</h3>
+<p>各年限按历史足够的成分重新分配权重，覆盖率按原组合计算。低于 50% 时代表性不足。</p>
+<div id="comboCards"></div>
 <details id="reportBox"><summary>历史结论与计算口径</summary><div id="report"></div>
 <button id="print">打印一页结论 / 保存 PDF</button></details>
 </div>
@@ -57,5 +50,6 @@
 </article></div>
 </main>
 <script src="engine.js"></script>
+<script src="app.js"></script>
 <script src="compare.js"></script>
 </body></html>

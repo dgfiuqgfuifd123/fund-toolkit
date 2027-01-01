@@ -111,7 +111,9 @@ def write_local(db, codes):
     encoded = json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
     (dest/"market.json").write_text(encoded, encoding="utf8")
     html = (SITE/"compare.html").read_text(encoding="utf8")
-    html = html.replace('<nav><a href="./">首页</a><a href="compare.html">基金对比</a><a href="monitor.html">限额与溢价</a></nav>', '')
+    html = re.sub(r"<nav>.*?</nav>", "", html)
+    html = html.replace('<script src="app.js"></script>',
+                        '<script>' + (SITE/"app.js").read_text(encoding="utf8") + '</script>')
     html = html.replace('<link rel="stylesheet" href="compare.css">',
                         '<style>'+ (SITE/"compare.css").read_text(encoding="utf8") +'</style>')
     inline = '<script type="application/json" id="embedded">'+encoded.replace("<",r"\u003c")+'</script>'

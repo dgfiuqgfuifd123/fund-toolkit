@@ -27,6 +27,19 @@ def restore(db, snapshot):
                            [tuple(row.get(k) for k in keys) for row in rows])
 
 
+def purchase_info(frame):
+    """只保留最近一批全市场申购信息，历史变动按配置单独记录。"""
+    result = {}
+    for _, row in frame.iterrows():
+        code = source.code(row["基金代码"])
+        raw = str(row["申购状态"]).strip()
+        result[code] = [raw if raw not in ("nan", "None", "<NA>") else "未知",
+                        source.number(row["日累计限定金额"])]
+    if not result:
+        raise ValueError("申购状态表为空")
+    return result
+
+
 def build(previous, output):
     """抓取公开数据，全部成功后才写出供发布的快照。"""
     config = service.watch_config()
@@ -41,21 +54,17 @@ def build(previous, output):
                 raise RuntimeError("规模抓取失败：" + str(scales))
             for symbol in public_codes:
                 market.history(db,symbol)
-            purchase = service.monitor_purchase(db,config["purchase_codes"])
-            premium = service.monitor_etf(db,config["etf_codes"])
-            if any("error" in r for r in purchase + premium):
-                raise RuntimeError("监控抓取不完整：" + str(purchase + premium))
+            frame = source.purchase()
+            purchase = service.monitor_purchase(db, config["purchase_codes"], frame)
+            if any("error" in r for r in purchase):
+                raise RuntimeError("申购抓取不完整：" + str(purchase))
             funds = [dict(r) for r in db.execute(
                 "SELECT code,name,type,inception,size,size_unit,size_date FROM funds ORDER BY code")]
             result = {"funds":funds, **market.series(db, public_codes)}
-            for table, fields in (
-                ("purchase","code,observed,status,daily_limit,raw_status,changed"),
-                ("premium","code,observed,quote_date,price,iopv,premium_pct,changed"),
-            ):
-                result[table] = [dict(r) for r in db.execute(
-                    f"SELECT {fields} FROM {table} ORDER BY id")]
+            result["subscriptions"] = purchase_info(frame)
+            result["purchase"] = [dict(r) for r in db.execute("SELECT * FROM purchase ORDER BY id")]
             from .store import now
-            result["generated"] = now()
+            result["generated"] = result["subscription_time"] = now()
             dest = Path(output)
             dest.parent.mkdir(parents=True,exist_ok=True)
             dest.write_text(json.dumps(result,ensure_ascii=False,allow_nan=False),encoding="utf-8")
@@ -67,10 +76,22 @@ def main():
     """解析快照输入输出路径。"""
     p = argparse.ArgumentParser()
     p.add_argument("--previous")
+    p.add_argument("--upgrade", action="store_true")
     p.add_argument("--output",default="site/data/snapshot.json")
     args = p.parse_args()
     previous = json.loads(Path(args.previous).read_text(encoding="utf-8")) if args.previous else {}
-    build(previous,args.output)
+    if args.upgrade and previous:
+        from .store import now
+        previous.pop("premium", None)
+        if not previous.get("subscriptions"):
+            previous["subscriptions"] = purchase_info(source.purchase())
+            previous["subscription_time"] = now()
+        print("申购状态覆盖", len(previous["subscriptions"]), "只基金")
+        dest = Path(args.output)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(json.dumps(previous, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+    else:
+        build(previous,args.output)
 
 
 if __name__ == "__main__":

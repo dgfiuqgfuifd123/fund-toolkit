@@ -27,7 +27,7 @@ p,small,aside>label,pre{color:var(--pale);font-size:14px;font-weight:400}pre{whi
 .plotLegend{display:flex;gap:8px 16px;flex-wrap:wrap;margin:8px 0}
 .plotLegend span{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere;font-size:15px}
 .plotLegend i{width:12px;height:12px;clip-path:none;border-radius:3px}
-#comboCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:8px}
+#comboCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:8px}
 .periodTable{width:100%;white-space:normal;text-align:right;margin:8px 0;font-size:15px}
 .periodTable td,.periodTable th{padding:6px 4px;position:static;background:transparent}
 .periodTable th{color:var(--pale);background:#192a39}
@@ -39,9 +39,7 @@ p,small,aside>label,pre{color:var(--pale);font-size:14px;font-weight:400}pre{whi
 .member>span{flex:1;overflow-wrap:anywhere}.member input{width:80px;text-align:right;padding:8px 4px}
 .member button{border:0;background:none;color:var(--pale);font-size:19px;padding:5px}
 aside .pair{margin-top:9px}#notice{margin-top:10px;color:#ffcc86}
-#range{margin:6px 0 17px}#kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-#kpis div{background:#0c1722;padding:13px;border-radius:9px;font-size:clamp(18px,1.8vw,28px);font-weight:600}
-#kpis small{display:block}#kpis div:first-child{color:var(--mint)}
+#range{margin:6px 0 17px}
 canvas{display:block;width:100%;background:#0c1722;border-radius:9px}
 .scroll{overflow:auto;margin-bottom:9px}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px;text-align:right}
 td,th{padding:10px;border-bottom:1px solid var(--line)}th{background:#192a39;color:var(--pale);font-weight:500}td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:var(--box)}
@@ -55,13 +53,53 @@ td,th{padding:10px;border-bottom:1px solid var(--line)}th{background:#192a39;col
 .fairCard summary{font-size:15px;color:var(--mint);width:fit-content}
 .fairExtra{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-top:8px}
 .fairExtra span{font-size:15px;overflow-wrap:anywhere}
-.resultTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:18px 0 12px}
-.resultTabs button{font-size:16px;padding:10px 3px}
-.resultTabs button[aria-selected=true]{background:var(--mint);color:#062821;border-color:var(--mint);font-weight:700}
-.periodLabel{font-size:14px;color:var(--pale);margin-right:6px}
-#period{margin-bottom:8px}
 #reportBox{margin-top:20px;border-top:1px solid var(--line);padding-top:12px}
-.methodSelect{width:100%;margin:8px 0}
 [hidden]{display:none!important}
-@media(max-width:960px){.layout{grid-template-columns:1fr}article,aside{padding:15px}.intro,.pair,header{flex-wrap:wrap}aside .pair{flex-wrap:nowrap}#kpis{grid-template-columns:1fr 1fr}#stamp{font-size:12px}}
+@media(max-width:960px){.layout{grid-template-columns:1fr}article,aside{padding:15px}.intro,.pair,header{flex-wrap:wrap}aside .pair{flex-wrap:nowrap}#stamp{font-size:12px}}
 @media print{body,article,#report p,td,th,td:first-child,th:first-child{color:black;background:white;font-size:10pt}header,.intro,aside,nav,#output>:not(#reportBox),#reportBox>summary,#print,#empty{display:none}main,.layout,article,#report,#reportBox{display:block;padding:0;margin:0;border:0}#report p{font-size:11pt}.scroll{overflow:visible}td,th{padding:4px}}
+/* 搜索、自选和组合共用的触控布局 */
+a{color:var(--mint);text-decoration:none;overflow-wrap:anywhere}
+nav{display:flex;gap:10px 22px;flex-wrap:wrap;padding:15px 0}
+nav a{color:var(--pale);font-size:15px;padding:4px 0}
+nav a:hover,nav a.active,nav a[aria-current]{color:var(--mint);box-shadow:0 2px var(--mint)}
+.explore{max-width:930px}
+.explore article{margin:12px 0}
+.explore h2,#title{overflow-wrap:anywhere}
+.explore .pair{flex-wrap:wrap;gap:12px}
+#finder .pair{margin:14px 0;flex-wrap:nowrap}
+.explore input,.explore select,#q,#name{font-size:16px}
+#stamp{color:var(--pale)}
+.fundRow{display:flex;flex-wrap:wrap;align-items:center;gap:5px 16px;justify-content:space-between;padding:15px 10px;border-bottom:1px solid var(--line);color:inherit}
+.fundRow:hover{background:var(--box);color:var(--mint)}
+.latest{margin:18px 0 10px}.latest b{display:block;font-size:32px;color:var(--mint)}
+.periods{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:12px 0}
+.periods button{padding:10px 1px}
+.periods button[aria-pressed=true]{color:#062821;background:var(--mint)}
+.explore canvas{margin:8px 0}
+#message,.changed,.explore .changed{color:#ff929a}
+#watchPicker{padding:12px 0;margin:10px 0;border-block:1px solid var(--line);color:var(--mint)}
+#watchOptions{max-height:270px;overflow:auto;margin:10px 0}
+#watchOptions label,.watchRow{display:flex;align-items:center;gap:12px;padding:9px 0}
+.watchRow a{flex:1}.watchRow small{display:block}
+.watchRow input,#watchOptions input{width:20px;height:20px;flex:none;accent-color:var(--mint)}
+button:disabled{opacity:.55;cursor:default}
+.verdict{padding:16px 18px;background:#122d31;border-left:3px solid var(--mint);border-radius:6px;margin-top:16px}
+.verdict p{font-size:17px;color:#effbf9;overflow-wrap:anywhere}
+.verdict small{color:var(--mint)}
+.fairCard .periodTable tr:has(+ tr .coverage) td{border-bottom:0;padding-bottom:1px}
+.periodTable td.coverage{color:var(--pale);font-size:13px;line-height:1.6;padding:0 4px 8px;overflow-wrap:anywhere}
+.coverage mark{color:#ffd190;background:#57351d;padding:2px 5px;border-radius:4px;margin-left:6px;display:inline-block;font-weight:700}
+.periodTable tr:first-child th{position:static}
+#output{scroll-margin-top:12px}
+@media(max-width:590px){
+ .periods{grid-template-columns:repeat(3,1fr)}
+ .explore .periodTable{table-layout:fixed}
+ nav{gap:8px 14px}.intro{padding:10px 0 20px}
+ .layout{grid-template-columns:minmax(0,1fr)}
+ .fairCard{padding:11px}
+ .watchRow{gap:8px}.explore article{padding:14px}
+}
+
+@media screen and (max-width:960px){
+ .layout:has(#output:not([hidden])) article{grid-row:1}
+}

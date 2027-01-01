@@ -17,12 +17,12 @@ const Engine = (() => {
       throw Error('每项权重须大于零，合计须为 100%');
     return codes;
   }
-  function prepare(data,codes) {
+  function prepare(data,codes,allowForeign=false) {
     const idx={}, dates={}, info=Object.fromEntries(data.funds.filter(f=>codes.includes(f.code)).map(f=>[f.code,f]));
     for (const c of codes) {
       const rows=data.nav[c], f=info[c];
       if (!f || !Array.isArray(rows) || rows.length<2) throw Error(c+' 缺少净值，请先补充行情');
-      if (/美元|港元|港币|欧元|英镑|日元|澳元|加元|新加坡元/.test(f.name.replace(/日经/g,'')) && !f.name.includes('人民币'))
+      if (!allowForeign && /美元|港元|港币|欧元|英镑|日元|澳元|加元|新加坡元/.test(f.name.replace(/日经/g,'')) && !f.name.includes('人民币'))
         throw Error(c+' 可能为外币份额，需先统一为人民币计价');
       idx[c]=new Map();
       let prev='',factor=1,unit=1;
@@ -110,6 +110,30 @@ const Engine = (() => {
     const a=days[0],b=days.at(-1),price=quotes.get(b)/quotes.get(a)-1,unit=nav.get(b)/nav.get(a)-1;
     return {start:a,end:b,price,unit,gap:price-unit,open:quotes.get(a)/nav.get(a)-1,close:quotes.get(b)/nav.get(b)-1};
   }
-  return {weights,prepare,windowDates,metrics,single,simulate,etf};
+  // 固定在全共同区间末日。逐只检查周年日，再取合格成分的共同披露日。
+  const horizons=[1,2,3,5,7,10];
+  function portfolioPeriod(p,b,years){
+    const codes=weights(b),end=p.common.at(-1);
+    const retained=years?codes.filter(c=>{
+      const dates=p.dates[c].filter(d=>d<=end && (!p.info[c].inception||d>=p.info[c].inception));
+      return dates.length>1 && windowDates(dates,years).length>=2;
+    }):codes;
+    const excluded=codes.filter(c=>!retained.includes(c));
+    const coverage=retained.reduce((s,c)=>s+b[c],0);
+    const normalized=Object.fromEntries(retained.map(c=>[c,b[c]*100/coverage]));
+    let dates=p.common;
+    if(years){
+      const joint=retained.length?p.dates[retained[0]].filter(d=>d<=end &&
+        retained.every(c=>(!p.info[c].inception||d>=p.info[c].inception)&&p.idx[c].has(d))):[];
+      dates=joint.length>1?windowDates(joint,years):[];
+    }
+    const m=dates.length>=2?simulate(p,years?normalized:b,dates):null;
+    return {years,coverage,excluded,normalized,count:retained.length,weak:coverage<50-1e-10,m};
+  }
+  function fundPeriod(p,c,years){
+    const ds=windowDates(p.common,years);
+    return ds.length>=2?metrics(ds,single(p,c,ds)):null;
+  }
+  return {weights,prepare,windowDates,metrics,single,simulate,etf,shift,horizons,portfolioPeriod,fundPeriod};
 })();
 if(typeof module!=='undefined') module.exports=Engine;
