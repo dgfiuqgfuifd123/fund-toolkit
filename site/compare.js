@@ -7,8 +7,9 @@ const pct=x=>x==null?'':(x*100).toFixed(2)+'%';
 const decimal=x=>x==null?'':x.toFixed(2);
 const money=x=>x.toLocaleString('zh-CN',{maximumFractionDigits:0});
 const storageKey='fund-toolkit.baskets.v2';
+const hiddenKey='fund-toolkit.hidden-templates.v1';
 const sample={'017641':100/3,'161130':100/3,'000216':100/3};
-let data, presets, funds, basket={}, saved={}, csv=[], memoryOnly=false;
+let data, presets, funds, basket={}, saved={}, hidden=[], csv=[], memoryOnly=false;
 function guard(fn){
   $('notice').textContent=''; $('command').textContent='';
   try{fn()}catch(e){$('notice').textContent=e.message}
@@ -65,16 +66,30 @@ function load(b,name){
   $('q').value='';$('kind').value='';search();
 }
 function overseas(f){return /QDII|海外|国际龙头|日经|DAX/i.test(f.name+f.type)}
+function renderTemplates(){
+  const box=$('presets');box.replaceChildren();
+  for(const [name,set] of Object.entries({...presets,'验收 · 三只等权':sample})){
+    if(hidden.includes(name))continue;
+    const row=node('div');row.className='templateRow';
+    row.append(btn(name,()=>{load(set,name);run()}),btn('隐藏',()=>{
+      hidden.push(name);persistHidden();renderTemplates();
+    }));
+    box.append(row);
+  }
+  if(!hidden.includes('compare'))box.append(btn('同窗口比较 A / B / C',()=>run(true)),
+    btn('隐藏比较入口',()=>{hidden.push('compare');persistHidden();renderTemplates()}));
+  $('restoreTemplates').hidden=!hidden.length;
+}
+function persistHidden(){
+  try{localStorage.setItem(hiddenKey,JSON.stringify(hidden))}
+  catch{$('notice').textContent='浏览器禁止本地存储，隐藏设置仅在本页有效。'}
+}
 function setup(){
   funds=new Map(data.funds.map(f=>[f.code,f]));
   $('stamp').textContent=funds.size.toLocaleString()+' 只基金 · '+Object.keys(data.nav).length+' 只已备行情 · '+data.generated.slice(0,10);
   $('kind').replaceChildren(new Option('全部类型',''));
   for (const t of new Set(['QDII',...data.funds.map(f=>f.type).filter(Boolean).sort()])) $('kind').add(new Option(t,t));
-  $('presets').replaceChildren();
-  for(const [name,set] of Object.entries({...presets,'验收 · 三只等权':sample})){
-    $('presets').append(btn(name,()=>{load(set,name);run()}));
-  }
-  $('presets').append(btn('同窗口比较 A / B / C',()=>run(true)));
+  renderTemplates();
   listSaved();
 }
 function table(where,title,head,rows,record=true){
@@ -223,12 +238,14 @@ $('q').oninput=search;$('kind').onchange=search;
 $('run').onclick=()=>guard(()=>run());
 $('equal').onclick=()=>{markEdited();equal()};
 $('name').oninput=invalidate;
+$('restoreTemplates').onclick=()=>{hidden=[];persistHidden();renderTemplates()};
 $('save').onclick=()=>guard(()=>{
   Engine.weights(basket);
   const name=$('name').value.trim();
   if(!name)throw Error('请先输入篮子名称');
   if(Object.hasOwn(saved,name)&&!confirm('覆盖同名篮子？'))return;
-  saved={...saved,[name]:{...basket}};
+  // 仅保存基金代码和对应百分比权重。
+  saved={...saved,[name]:Object.fromEntries(Object.entries(basket).map(([code,weight])=>[code,Number(weight)]))};
   try{localStorage.setItem(storageKey,JSON.stringify(saved))}catch{memoryOnly=true}
   listSaved();$('notice').textContent=memoryOnly?'浏览器禁止持久化，当前仅在本页保存。':'已保存在此浏览器。';
 });
@@ -245,6 +262,7 @@ $('upload').onchange=async()=>{
 };
 async function start(){
   try{saved=JSON.parse(localStorage.getItem(storageKey)||'{}')}catch{memoryOnly=true}
+  try{hidden=JSON.parse(localStorage.getItem(hiddenKey)||'[]');if(!Array.isArray(hidden))hidden=[]}catch{hidden=[]}
   const embedded=$('embedded');
   if(embedded){
     data=JSON.parse(embedded.textContent);presets=localPresets;
@@ -256,6 +274,6 @@ async function start(){
     }));
     delete presets._说明;
   }
-  setup();load(sample,'验收 · 三只等权');guard(()=>run());
+  setup();render();
 }
 start().catch(e=>{$('stamp').textContent=e.message});
