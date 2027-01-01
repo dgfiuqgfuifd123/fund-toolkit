@@ -9,12 +9,13 @@ const money=x=>x.toLocaleString('zh-CN',{maximumFractionDigits:0});
 const storageKey='fund-toolkit.baskets.v2';
 const hiddenKey='fund-toolkit.hidden-templates.v1';
 const sample={'017641':100/3,'161130':100/3,'000216':100/3};
-let data, presets, funds, basket={}, saved={}, hidden=[], csv=[], memoryOnly=false, renderView=()=>{}, methodName='', fundPage=0;
+let data, presets, funds, basket={}, saved={}, hidden=[], csv=[], memoryOnly=false, renderView=()=>{}, methodName='', fundPage=0, runId=0;
 function guard(fn){
   $('notice').textContent=''; $('command').textContent='';
-  try{fn()}catch(e){$('notice').textContent=e.message}
+  try{const result=fn();if(result?.catch)result.catch(e=>{$('notice').textContent=e.message})}catch(e){$('notice').textContent=e.message}
 }
 function invalidate(){
+  runId++;
   $('output').hidden=true;$('empty').hidden=false;$('notice').textContent='';$('command').textContent='';
   const t=Object.values(basket).reduce((s,v)=>s+v,0);
   $('sum').textContent='合计 '+Number(t.toFixed(6))+'%';
@@ -58,20 +59,94 @@ function search(){
   }));
 }
 function listSaved(){
-  $('saved').replaceChildren(new Option('加载已保存篮子…',''));
-  for(const name of Object.keys(saved))$('saved').add(new Option(name,name));
+  const box=$('savedButtons');box.replaceChildren();
+  for(const [name,b] of Object.entries(saved)){
+    const row=node('div');row.className='templateRow';
+    row.append(btn(name,()=>{load(b,name);return run()}),btn('删除',()=>{
+      if(!confirm('删除此浏览器中的篮子「'+name+'」？'))return;
+      const next={...saved};delete next[name];
+      try{localStorage.setItem(storageKey,JSON.stringify(next))}catch{throw Error('无法更新浏览器存储')}
+      saved=next;listSaved();$('notice').textContent='篮子已删除。';
+    }));
+    box.append(row);
+  }
 }
 function load(b,name){
   Engine.weights(b);basket={...b};$('name').value=name;render();
   $('q').value='';$('kind').value='';search();
 }
 function overseas(f){return /QDII|海外|国际龙头|日经|DAX/i.test(f.name+f.type)}
+function parseRemoteNav(code,message){
+  if(message.code!==code || !Array.isArray(message.rows))throw Error(code+' 响应代码或净值格式异常');
+  const rows=[];let prev='';
+  for(const r of message.rows){
+    const d=new Date(Number(r.x)+8*3600000).toISOString().slice(0,10),v=Number(r.y);
+    if(!Number.isFinite(v)||v<=0||d<=prev)throw Error(code+' 净值或日期异常');
+    const row=[d,v];
+    if(r.unitMoney){
+      if(r.equityReturn==null||r.equityReturn==='')throw Error(code+' 除息涨幅缺失');
+      const g=Number(r.equityReturn);
+      if(!Number.isFinite(g)||g<=-100)throw Error(code+' 除息涨幅异常');
+      row.push(g);
+    }
+    rows.push(row);prev=d;
+  }
+  if(rows.length<2)throw Error(code+' 净值历史不足');
+  return rows;
+}
+function loadRemoteNav(code){
+  // 外部行情脚本仅在无同源权限的沙箱内运行，主页面只接收校验后的净值。
+  if(!/^\d{6}$/.test(code))return Promise.reject(Error('基金代码无效'));
+  return new Promise((resolve,reject)=>{
+    const frame=document.createElement('iframe');frame.hidden=true;frame.sandbox='allow-scripts';
+    const finish=(err,rows)=>{
+      clearTimeout(timer);window.removeEventListener('message',receive);frame.remove();
+      if(err)reject(err);else resolve(rows);
+    };
+    const receive=e=>{
+      if(e.source!==frame.contentWindow||e.data?.type!=='fund-toolkit-nav')return;
+      try{finish(null,parseRemoteNav(code,e.data))}catch(err){finish(err)}
+    };
+    const timer=setTimeout(()=>finish(Error(code+' 东方财富历史接口超时')),35000);
+    window.addEventListener('message',receive);
+    const close='</scr'+'ipt>';
+    frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src https://fund.eastmoney.com \'unsafe-inline\'">'+
+      '<script src="https://fund.eastmoney.com/pingzhongdata/'+code+'.js">'+close+
+      '<script>parent.postMessage({type:"fund-toolkit-nav",code:typeof fS_code==="undefined"?null:fS_code,rows:typeof Data_netWorthTrend==="undefined"?null:Data_netWorthTrend},"*")'+close;
+    document.body.append(frame);
+  });
+}
+async function navCache(code,rows){
+  // 缓存仅含公开净值和代码，存于当前浏览器的 IndexedDB。
+  if(!globalThis.indexedDB)return null;
+  return new Promise(resolve=>{
+    const req=indexedDB.open('fund-toolkit-nav',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('nav');
+    req.onerror=()=>resolve(null);req.onblocked=()=>resolve(null);
+    req.onsuccess=()=>{
+      const db=req.result,tx=db.transaction('nav',rows?'readwrite':'readonly');
+      const op=rows?tx.objectStore('nav').put({rows,at:Date.now()},code):tx.objectStore('nav').get(code);
+      op.onsuccess=()=>resolve(rows?null:op.result||null);
+      op.onerror=()=>resolve(null);tx.oncomplete=()=>db.close();tx.onerror=()=>{db.close();resolve(null)};
+    };
+  });
+}
+async function ensureNav(codes){
+  const missing=codes.filter(c=>!data.nav[c]?.length);
+  for(let i=0;i<missing.length;i++){
+    const c=missing[i];$('notice').textContent='正在加载 '+c+' 历史净值（'+(i+1)+' / '+missing.length+'）…';
+    const cached=await navCache(c);
+    let rows=cached&&Date.now()-cached.at<86400000?cached.rows:null;
+    if(!rows){rows=await loadRemoteNav(c);await navCache(c,rows)}
+    data.nav[c]=rows;
+  }
+}
 function renderTemplates(){
   const box=$('presets');box.replaceChildren();
   for(const [name,set] of Object.entries({...presets,'验收 · 三只等权':sample})){
     if(hidden.includes(name))continue;
     const row=node('div');row.className='templateRow';
-    row.append(btn(name,()=>{load(set,name);run()}),btn('隐藏',()=>{
+    row.append(btn(name,()=>{load(set,name);return run()}),btn('隐藏',()=>{
       hidden.push(name);persistHidden();renderTemplates();
     }));
     box.append(row);
@@ -225,14 +300,16 @@ function plot(ds,lines){
   });
   ctx.fillStyle='#acbdcf';ctx.fillText('东方财富 · 共同披露日 · 分红和折算日按公布增长率衔接 · 历史表现不代表未来',40,780);
 }
-function run(compare=false){
+async function run(compare=false){
+  const id=++runId;
   $('output').hidden=true;$('empty').hidden=false;
   const sets=compare?presets:{'组合':basket};
   const codes=[...new Set(Object.values(sets).flatMap(Engine.weights))];
   const missing=codes.filter(c=>!data.nav[c]?.length);
   if(missing.length){
-    $('command').textContent='cd "$HOME/交易/fund-toolkit" && .venv-local/bin/python -m fund_toolkit.market '+missing.join(' ');
-    throw Error('还缺 '+missing.join('、')+' 的历史。请在 Mac 终端执行下方命令，再打开新页面或导入 data/market.json。');
+    try{await ensureNav(codes)}catch(e){throw Error('历史净值加载失败，请稍后重试。'+e.message)}
+    if(id!==runId)return;
+    $('notice').textContent='';
   }
   const p=Engine.prepare(data,codes),ds=p.common,out=node('div');
   const label=compare?'A / B / C 同期比较':($('name').value.trim()||'自选组合');
@@ -352,10 +429,6 @@ $('save').onclick=()=>guard(()=>{
   saved={...saved,[name]:Object.fromEntries(Object.entries(basket).map(([code,weight])=>[code,Number(weight)]))};
   try{localStorage.setItem(storageKey,JSON.stringify(saved))}catch{memoryOnly=true}
   listSaved();$('notice').textContent=memoryOnly?'浏览器禁止持久化，当前仅在本页保存。':'已保存在此浏览器。';
-});
-$('saved').onchange=()=>guard(()=>{
-  const name=$('saved').value;
-  if(name)load(saved[name],name);
 });
 $('upload').onchange=async()=>{
   try{
