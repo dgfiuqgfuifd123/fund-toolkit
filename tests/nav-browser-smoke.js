@@ -37,5 +37,21 @@ const server=http.createServer((req,res)=>{
     });
     assert.deepEqual(result,{visible:true,cards:1,funds:2});
     console.log('006373 + 000216 各 50% 页面回测通过');
+    const templates=JSON.parse(fs.readFileSync(path.join(root,'presets.json'),'utf8'));
+    delete templates._说明;
+    await page.evaluate(templates=>{
+      presets=templates;saved={'测试2':{'006373':50,'000216':50}};
+      const codes=[...new Set(Object.values(templates).flatMap(Object.keys))];
+      data.funds.push(...codes.map(code=>({code,name:code,type:''})));
+      setup();
+    },templates);
+    for(const name of ['测试2','B 四类等权','C 目标配置']){
+      await page.getByRole('checkbox',{name:'勾选比较 '+name,exact:true}).check();
+    }
+    await page.getByRole('button',{name:'同窗口比较（3 / 5）'}).click();
+    await page.getByRole('heading',{name:'所选 3 个组合 · 同期比较'}).waitFor({timeout:240000});
+    assert.equal(await page.locator('#comboCards .fairCard').count(),3);
+    assert.equal(await page.locator('#plotLegend > span').count(),3);
+    console.log('测试2、B 四类等权、C 目标配置勾选及共同区间回测通过');
   }finally{await browser.close();server.close()}
 })().catch(err=>{console.error(err);server.close();process.exitCode=1});
