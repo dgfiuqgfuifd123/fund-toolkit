@@ -106,7 +106,7 @@ function listSaved(){
   const box=$('savedButtons');box.replaceChildren();
   for(const [name,b] of Object.entries(saved)){
     const row=node('div');row.className='templateRow';
-    row.append(pickBox('saved',name),btn(name,()=>{load(b,name);return run()}),btn('删除',async()=>{
+    row.append(pickBox('saved',name),btn(name,()=>{load(b,name);return run()}),btn('复制为文字',()=>copyText(basketText(name,b))),btn('删除',async()=>{
       if(!await confirmChange('删除篮子','删除此浏览器中的篮子「'+name+'」？'))return;
       const next={...saved};delete next[name];
       try{localStorage.setItem(storageKey,JSON.stringify(next))}catch{throw Error('无法更新浏览器存储')}
@@ -132,7 +132,7 @@ function renderTemplates(){
   for(const [name,set] of Object.entries(templates())){
     if(hidden.includes(name))continue;
     const row=node('div');row.className='templateRow';
-    row.append(pickBox('template',name),btn(name,()=>{load(set,name);return run()}),btn('删除',async()=>{
+    row.append(pickBox('template',name),btn(name,()=>{load(set,name);return run()}),btn('复制为文字',()=>copyText(basketText(name,b))),btn('删除',async()=>{
       if(!await confirmChange('删除模板','删除预置模板「'+name+'」？可随时恢复。'))return;
       selected.delete(pickKey('template',name));invalidate();hidden.push(name);persistHidden();renderTemplates();updateSelection();
     }));
@@ -404,6 +404,12 @@ $('compareSelected').onclick=()=>guard(()=>run(true));
 $('equal').onclick=()=>{markEdited();equal()};
 $('name').oninput=invalidate;
 $('restoreTemplates').onclick=()=>{hidden=[];persistHidden();renderTemplates()};
+$('importBasket').onclick=()=>importBasketDialog((name,b)=>{
+  if(!funds)throw Error('请等待基金目录加载');
+  const unknown=Object.keys(b).filter(c=>!funds.has(c));
+  if(unknown.length)throw Error('目录未收录 '+unknown.join('、'));
+  load(b,name);$('notice').textContent='已导入编辑区，可回测或保存。';
+});
 $('save').onclick=()=>guard(async()=>{
   Engine.weights(basket);
   const name=$('name').value.trim();

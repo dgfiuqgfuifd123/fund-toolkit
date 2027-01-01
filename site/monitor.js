@@ -114,7 +114,15 @@ async function watch(token){
     submit.disabled=!selected.size||!!hint.textContent;
     counts.textContent='自选 '+watchCodes().length+' / '+WATCH_LIMIT+' 只 · 已选 '+selected.size+' 只 · 仅本机保存';
   }
-  bar.append(ui('h1','我的自选'),submit);head.append(bar,counts,hint);view.append(head);update();
+  const actions=ui('div','','pair');
+  actions.append(transferButton('文字导入',()=>importWatchDialog(incoming=>{
+    const next=[...new Set([...watchCodes(),...incoming])];
+    if(next.length>WATCH_LIMIT)throw Error('合并后 '+next.length+' 只，超过自选上限 100 只，请减少导入代码。');
+    const unknown=incoming.filter(c=>!byCode.has(c));
+    if(unknown.length)throw Error('目录未收录 '+unknown.join('、'));
+    localStorage.setItem(watchKey,JSON.stringify(next));route();
+  })),transferButton('复制自选为文字',()=>copyText(watchCodes().join('\n'))),submit);
+  bar.append(ui('h1','我的自选'),actions);head.append(bar,counts,hint);view.append(head);update();
   if(!codes.length){const a=ui('a','搜索基金并加入自选 →');a.href='#search';view.append(a);return}
   const queue=[];
   for(const code of codes){

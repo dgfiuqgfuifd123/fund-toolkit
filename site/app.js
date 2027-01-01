@@ -156,3 +156,92 @@ function displaySeries(canvas,dates,series,asPercent=false){
   chartObserver=new ResizeObserver(paint);
   chartObserver.observe(canvas);paint();
 }
+
+// 文字交换只包含基金代码、权重和用户填写的篮子名称。
+function parseBasketText(text){
+  const codes=[...text.matchAll(/(?<!\d)\d{6}(?!\d)/g)], rows=[],seen=new Set();
+  if(!codes.length)throw Error('没有识别到六位基金代码');
+  for(let i=0;i<codes.length;i++){
+    const m=codes[i],code=m[0],part=text.slice(m.index+6,codes[i+1]?.index??text.length);
+    const weights=[...part.matchAll(/(\d+(?:\.\d+)?)\s*[%％]/g)];
+    if(weights.length!==1)throw Error(code+' 需要且只能有一个紧随代码的权重百分比');
+    if(seen.has(code))throw Error(code+' 重复，请合并后导入');
+    const weight=Number(weights[0][1]);
+    if(!Number.isFinite(weight)||weight<=0)throw Error(code+' 权重必须大于零');
+    seen.add(code);rows.push({code,weight});
+  }
+  const prefix=text.slice(0,codes[0].index).trim().split(/\r?\n/)[0].trim();
+  return {name:prefix.replace(/[，,；;]+$/,'').slice(0,36),rows};
+}
+function basketText(name,b){
+  return name+'\n'+Object.entries(b).map(([c,w])=>c+' '+Number(w.toFixed(8))+'%').join('\n');
+}
+function transferDialog(title,build){
+  const d=document.createElement('dialog');d.className='transferDialog';
+  const h=document.createElement('h2');h.textContent=title;
+  const body=document.createElement('div');d.append(h,body);document.body.append(d);
+  const close=()=>d.close();
+  build(body,close);
+  d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
+}
+function transferButton(label,fn){
+  const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b;
+}
+async function copyText(text){
+  try{if(!navigator.clipboard)throw Error();await navigator.clipboard.writeText(text)}
+  catch{
+    transferDialog('复制文字', (body,close)=>{
+      const t=document.createElement('textarea');t.value=text;t.readOnly=true;
+      const p=document.createElement('p');p.textContent='浏览器未允许自动复制，请长按或全选下方文字复制。';
+      body.append(p,t,transferButton('关闭',close));t.focus();t.select();
+    });
+  }
+}
+function importBasketDialog(apply){
+  transferDialog('文字导入篮子',(body,close)=>{
+    const input=document.createElement('textarea'),preview=document.createElement('div'),msg=document.createElement('p');
+    input.placeholder='胖胖10%方案v2\n017641 20%\n161130 16%';input.rows=6;
+    msg.setAttribute('role','status');let parsed=null;
+    const confirm=transferButton('确认导入',()=>{
+      if(!parsed)return;
+      try{Engine.weights(Object.fromEntries(parsed.rows.map(r=>[r.code,r.weight])));
+        apply(parsed.name||'导入篮子',Object.fromEntries(parsed.rows.map(r=>[r.code,r.weight])));close();
+      }catch(e){msg.textContent=e.message}
+    });
+    const normalize=transferButton('按比例归一化',()=>{
+      const total=parsed.rows.reduce((s,r)=>s+r.weight,0);
+      parsed.rows.forEach(r=>r.weight=r.weight/total*100);render();
+    });
+    function render(){
+      preview.replaceChildren();
+      const name=document.createElement('input');name.value=parsed.name||'导入篮子';name.setAttribute('aria-label','篮子名称');
+      name.oninput=()=>parsed.name=name.value.trim().slice(0,36);
+      preview.append(name);
+      for(const r of parsed.rows){const line=document.createElement('p');line.textContent=r.code+' · '+r.weight.toFixed(6)+'%';preview.append(line)}
+      const total=parsed.rows.reduce((s,r)=>s+r.weight,0),ok=Math.abs(total-100)<1e-8;
+      msg.textContent='共 '+parsed.rows.length+' 只，合计 '+Number(total.toFixed(8))+'%'+(ok?'':'，请归一化后确认。');
+      confirm.disabled=!ok;normalize.disabled=ok;
+    }
+    input.oninput=()=>{parsed=null;preview.replaceChildren();confirm.disabled=true;normalize.disabled=true;msg.textContent='请重新预览。'};
+    const read=transferButton('预览清单',()=>{
+      try{const r=parseBasketText(input.value);if(r.rows.length>Engine.basketLimit)throw Error('篮子最多 15 只');parsed=r;render()}
+      catch(e){parsed=null;preview.replaceChildren();msg.textContent=e.message;confirm.disabled=true;normalize.disabled=true}
+    });
+    confirm.disabled=normalize.disabled=true;
+    body.append(input,read,preview,msg,normalize,confirm,transferButton('取消',close));
+  });
+}
+function importWatchDialog(apply){
+  transferDialog('文字导入自选',(body,close)=>{
+    const t=document.createElement('textarea'),msg=document.createElement('p');t.rows=7;t.placeholder='017641\n161130';
+    const confirm=transferButton('确认导入',()=>{try{apply(codes);close()}catch(e){msg.textContent=e.message}});
+    let codes=[];confirm.disabled=true;
+    const preview=transferButton('预览代码',()=>{
+      const lines=t.value.trim().split(/\s+/).filter(Boolean);
+      if(!lines.length||lines.some(c=>!/^\d{6}$/.test(c))){msg.textContent='请每行填写一个六位代码。';confirm.disabled=true;return}
+      codes=[...new Set(lines)];msg.textContent=codes.length+' 只 · '+codes.join('、');confirm.disabled=false;
+    });
+    t.oninput=()=>{confirm.disabled=true;msg.textContent='请重新预览。'};
+    body.append(t,preview,msg,confirm,transferButton('取消',close));
+  });
+}

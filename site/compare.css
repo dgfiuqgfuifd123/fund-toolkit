@@ -156,3 +156,11 @@ a.holdRow:hover,a.holdRow:focus-visible{background:var(--wash);outline-offset:-2
  .holdRow small,.holdHeading{font-size:12px}.holdReturn small{font-size:11px}
  .holdRow b{font-size:15px}.watchHead h1{font-size:21px}
 }
+
+/* 文字导入预览与手动复制共用弹窗。 */
+.transferDialog{max-height:90vh;overflow:auto}
+.transferDialog textarea{display:block;width:100%;resize:vertical;border:1px solid var(--field);border-radius:10px;padding:10px;font:inherit;color:var(--ink);background:var(--box);margin:12px 0}
+.transferDialog button{margin:5px 4px 5px 0}
+.transferDialog p{overflow-wrap:anywhere}
+.templateRow{flex-wrap:wrap}
+.templateRow button:first-of-type{flex:1 1 80px}
