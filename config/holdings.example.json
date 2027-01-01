@@ -1,0 +1,16 @@
+{
+  "_说明": "仅复制到 data/holdings.json 后填写。金额单位人民币元，按方向汇总。空值表示尚未填写。",
+  "amounts": {
+    "标普500": null,
+    "纳斯达克100": null,
+    "全球QDII主动基金": null,
+    "医药": null,
+    "红利低波": null,
+    "黄金": null,
+    "日经225": null,
+    "富时100": null,
+    "银行": null,
+    "德国DAX": null,
+    "债券": null
+  }
+}

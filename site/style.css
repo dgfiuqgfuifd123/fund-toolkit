@@ -1,0 +1,9 @@
+/* 深色卡片布局，适配手机屏幕。 */
+* { box-sizing: border-box; }
+body { margin: 0; background: #111827; color: #e5e7eb; font: 17px/1.55 system-ui,sans-serif; }
+main { max-width: 900px; margin: auto; padding: 20px; }
+section { background: #1f2937; border-radius: 12px; margin: 18px 0; padding: 18px; }
+h1,h2 { margin: 0 0 10px; }
+input,select { display: block; width: 100%; padding: 10px; margin: 6px 0 12px; background: #111827; color: inherit; border: 1px solid #64748b; border-radius: 6px; font: inherit; }
+.row { padding: 10px 0; border-bottom: 1px solid #475569; overflow-wrap: anywhere; }
+.changed,.error { color: #fca5a5; font-weight: 700; }

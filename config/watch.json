@@ -1,0 +1,11 @@
+{
+  "_说明": "申购和 ETF 代码用于公开监控；public_nav_codes 中的基金净值历史会公开发布。不要填写持仓金额。",
+  "purchase_codes": [
+    "270042"
+  ],
+  "etf_codes": [
+    "513290",
+    "159502"
+  ],
+  "public_nav_codes": []
+}

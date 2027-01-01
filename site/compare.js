@@ -1,0 +1,261 @@
+// 读取静态数据，在浏览器内管理篮子、计算、作图并导出。
+'use strict';
+const $=id=>document.getElementById(id);
+const node=(tag,txt='')=>{const n=document.createElement(tag);n.textContent=txt;return n};
+const btn=(txt,fn)=>{const n=node('button',txt);n.onclick=()=>guard(fn);return n};
+const pct=x=>x==null?'':(x*100).toFixed(2)+'%';
+const decimal=x=>x==null?'':x.toFixed(2);
+const money=x=>x.toLocaleString('zh-CN',{maximumFractionDigits:0});
+const storageKey='fund-toolkit.baskets.v2';
+const sample={'017641':100/3,'161130':100/3,'000216':100/3};
+let data, presets, funds, basket={}, saved={}, csv=[], memoryOnly=false;
+function guard(fn){
+  $('notice').textContent=''; $('command').textContent='';
+  try{fn()}catch(e){$('notice').textContent=e.message}
+}
+function invalidate(){
+  $('output').hidden=true;$('empty').hidden=false;$('notice').textContent='';$('command').textContent='';
+  const t=Object.values(basket).reduce((s,v)=>s+v,0);
+  $('sum').textContent='合计 '+Number(t.toFixed(6))+'%';
+  $('sum').style.color=Math.abs(t-100)<1e-8?'var(--mint)':'#ffcc86';
+}
+function markEdited(){
+  if ($('name').value==='验收 · 三只等权'||Object.hasOwn(presets,$('name').value)) $('name').value='';
+}
+function render(){
+  invalidate();
+  const list=$('members');list.replaceChildren();
+  $('count').textContent=Object.keys(basket).length+' / 15';
+  for (const [c,w] of Object.entries(basket)){
+    const f=funds.get(c), row=node('div'),label=node('span',f?.name||c);
+    label.append(node('br'),node('small',c+' · '+(data.nav[c]?.length?'已缓存':'待补行情')));
+    row.className='member';
+    const input=node('input');input.type='number';input.step='any';input.min=0;input.max=100;
+    input.value=Number(w.toFixed(6));input.setAttribute('aria-label',c+' 百分比权重');
+    input.oninput=()=>{markEdited();basket[c]=Number(input.value);invalidate()};
+    const remove=btn('×',()=>{markEdited();delete basket[c];render()});remove.setAttribute('aria-label','移除 '+c);
+    row.append(label,input,'% ',remove);list.append(row);
+  }
+}
+function equal(){
+  const codes=Object.keys(basket);
+  for (const c of codes) basket[c]=100/codes.length;
+  render();
+}
+function search(){
+  const q=$('q').value.trim().toUpperCase(),type=$('kind').value;
+  const hits=$('hits');hits.replaceChildren();
+  if(!q&&!type)return;
+  const matches=data.funds.filter(f=>(!type||type===f.type||(type==='QDII'&&overseas(f))) &&
+    (f.code.includes(q)||f.name.toUpperCase().includes(q)));
+  hits.append(node('small',matches.length+' 条匹配 · 最多显示前 60 条'));
+  for (const f of matches.slice(0,60)) hits.append(btn(f.code+' '+f.name,()=>{
+    if(Object.hasOwn(basket,f.code))throw Error('已在篮子中');
+    if(Object.keys(basket).length>=15)throw Error('每个篮子最多 15 只');
+    markEdited();basket[f.code]=Object.keys(basket).length?0:100;
+    $('q').value='';$('kind').value='';hits.replaceChildren();render();
+  }));
+}
+function listSaved(){
+  $('saved').replaceChildren(new Option('加载已保存篮子…',''));
+  for(const name of Object.keys(saved))$('saved').add(new Option(name,name));
+}
+function load(b,name){
+  Engine.weights(b);basket={...b};$('name').value=name;render();
+  $('q').value='';$('kind').value='';search();
+}
+function overseas(f){return /QDII|海外|国际龙头|日经|DAX/i.test(f.name+f.type)}
+function setup(){
+  funds=new Map(data.funds.map(f=>[f.code,f]));
+  $('stamp').textContent=funds.size.toLocaleString()+' 只基金 · '+Object.keys(data.nav).length+' 只已备行情 · '+data.generated.slice(0,10);
+  $('kind').replaceChildren(new Option('全部类型',''));
+  for (const t of new Set(['QDII',...data.funds.map(f=>f.type).filter(Boolean).sort()])) $('kind').add(new Option(t,t));
+  $('presets').replaceChildren();
+  for(const [name,set] of Object.entries({...presets,'验收 · 三只等权':sample})){
+    $('presets').append(btn(name,()=>{load(set,name);run()}));
+  }
+  $('presets').append(btn('同窗口比较 A / B / C',()=>run(true)));
+  listSaved();
+}
+function table(where,title,head,rows,record=true){
+  const box=node('div'), t=node('table');box.className='scroll';
+  for(const [i,row] of [head,...rows].entries()){
+    const line=node('tr');
+    for (const val of row)line.append(node(i?'td':'th',val??''));
+    t.append(line);
+  }
+  box.append(t);where.append(node('h3',title),box);
+  if(record)csv.push([title],head,...rows,[]);
+}
+const header=['标的','年化','最大回撤','回撤峰值日','回撤谷值日','波动率','夏普','最差单年','终值（元）','累计收益','起始','截止','观测数'];
+function summary(name,m){
+  return m?[name,pct(m.annual),pct(m.dd),m.ddStart,m.ddEnd,pct(m.vol),decimal(m.sharpe),m.worstYear?m.worstYear+' '+pct(m.worst):'',decimal(m.final),pct(m.total),m.start,m.end,m.count]:[name,...Array(header.length-1).fill('')];
+}
+function plot(ds,lines){
+  const canvas=$('plot'), ctx=canvas.getContext('2d'),w=canvas.width;
+  const colors=['#6de3c0','#91b5ff','#ffca76','#cb9dfa','#f68f99','#4ad2ec','#f6ac72','#a3eb8a','#89a2d0','#dc8ca7','#6fbcb6','#e2905b','#a0c8f4','#fee28c','#b9a6fc','#82dea3'];
+  const top=85+Math.ceil(lines.length/3)*40,bottom=680;
+  let min=1,max=1;
+  for(const [,v] of lines)for(const x of v){min=Math.min(min,x/1e5);max=Math.max(max,x/1e5)}
+  const pad=Math.max(.01,(max-min)*.08);min-=pad;max+=pad;
+  const x=i=>100+i/(ds.length-1)*(w-150),y=v=>bottom-(v-min)/(max-min)*(bottom-top);
+  ctx.fillStyle='#0c1722';ctx.fillRect(0,0,w,800);
+  ctx.font='bold 30px sans-serif';ctx.fillStyle='#ecf3ff';
+  ctx.fillText($('title').textContent+'  ·  一次投入，不再平衡',38,48,1400);
+  ctx.font='24px sans-serif';
+  for(let i=0;i<=5;i++){
+    const n=min+(max-min)*i/5;
+    ctx.fillStyle='#acbdcf';ctx.fillText(n.toFixed(2),20,y(n)+8);
+    ctx.fillStyle='#273847';ctx.fillRect(100,y(n),w-150,2);
+    const k=Math.round((ds.length-1)*i/5);
+    ctx.fillStyle='#acbdcf';ctx.fillText(ds[k],x(k)-Math.min(103,30+i*15),729);
+  }
+  lines.forEach(([name,v],i)=>{
+    ctx.fillStyle=ctx.strokeStyle=colors[i];
+    const left=40+(i%3)*480, h=92+Math.floor(i/3)*40;
+    ctx.fillRect(left,h-17,26,6);ctx.fillText(name.length>19?name.slice(0,18)+'…':name,left+37,h-6,425);
+    ctx.lineWidth=i?3:6;ctx.beginPath();
+    v.forEach((a,j)=>{if(j)ctx.lineTo(x(j),y(a/1e5));else ctx.moveTo(x(j),y(a/1e5))});
+    ctx.stroke();
+  });
+  ctx.fillStyle='#acbdcf';ctx.fillText('东方财富 · 共同披露日 · 分红和折算日按公布增长率衔接 · 历史表现不代表未来',40,780);
+}
+function run(compare=false){
+  $('output').hidden=true;$('empty').hidden=false;
+  const sets=compare?presets:{'组合':basket};
+  const codes=[...new Set(Object.values(sets).flatMap(Engine.weights))];
+  const missing=codes.filter(c=>!data.nav[c]?.length);
+  if(missing.length){
+    $('command').textContent='cd "$HOME/交易/fund-toolkit" && .venv-local/bin/python -m fund_toolkit.market '+missing.join(' ');
+    throw Error('还缺 '+missing.join('、')+' 的历史。请在 Mac 终端执行下方命令，再打开新页面或导入 data/market.json。');
+  }
+  const p=Engine.prepare(data,codes),ds=p.common,out=$('metrics');
+  const label=compare?'A / B / C 同期比较':($('name').value.trim()||'自选组合');
+  $('title').textContent=label;
+  $('range').textContent=ds[0]+' 至 '+ds.at(-1)+' · '+ds.length+' 个共同净值日 · 初始权重，一次投入，不再平衡';
+  out.replaceChildren();csv=[[label],[$('range').textContent],[]];
+  const base=Object.entries(sets).map(([n,b])=>[n,Engine.simulate(p,b,ds)]);
+  const best=base.filter(([,m])=>m.sharpe!=null).sort((a,b)=>b[1].sharpe-a[1].sharpe)[0];
+  const [leader,m]=best||base[0];
+  $('kpis').replaceChildren();
+  for (const [key,value] of [['年化收益',pct(m.annual)],['最大回撤',pct(m.dd)],['夏普比率',decimal(m.sharpe)||'—'],['10 万元终值',money(m.final)]]){
+    const k=node('div');k.append(node('small',key),value);$('kpis').append(k);
+  }
+  if (compare) $('range').textContent+=' · 下列四项为 '+leader;
+  const lines=base.map(([n,r])=>[n,r.values]);
+  if(!compare)for(const c of codes)lines.push([c+' '+p.info[c].name,Engine.single(p,c,ds)]);
+  plot(ds,lines);
+  const short=[0,1,3,5], period=y=>y?'近 '+y+' 年':'全共同区间';
+  const scenario=[];
+  for(const [n,b] of Object.entries(sets)){
+    for(const staged of [false,true])for(const annual of [false,true]){
+      const s=Engine.simulate(p,b,ds,annual,staged);
+      scenario.push(summary(n+' · '+(staged?'分期 '+s.paid+'/12':'一次')+' · '+(annual?'每年再平衡':'不再平衡'),s));
+    }
+  }
+  table(out,'投入方式与再平衡',header,scenario);
+  const fair=[],own=[],etfs=[],members=[];
+  for(const y of short){
+    const win=Engine.windowDates(ds,y);
+    for(const [name,b] of Object.entries(sets)) fair.push([period(y),...summary(name,win.length?Engine.simulate(p,b,win):null)]);
+    for(const c of codes){
+      const r=win.length?Engine.metrics(win,Engine.single(p,c,win)):null;
+      fair.push([period(y),...summary(c,r)]);
+      const f=p.info[c],inception=f.inception;
+      const dates=Engine.windowDates(p.dates[c].filter(d=>!inception||d>=inception),y);
+      const reference=dates.length?Engine.metrics(dates,Engine.single(p,c,dates)):null;
+      const allLabel=inception===p.dates[c][0]?'成立以来':'首条净值以来';
+      own.push([y?period(y):allLabel,...summary(c,reference)]);
+      if(/ETF/i.test(f.name)&&!f.name.includes('联接')){
+        const e=win.length?Engine.etf(data,p,c,win):null;
+        etfs.push([c,period(y),e?.start,e?.end,pct(e?.price),pct(e?.unit),e?pct(e.gap):'暂无同日价格',pct(e?.open),pct(e?.close)]);
+      }
+    }
+  }
+  table(out,'共同窗口 · 同期比较',['区间',...header],fair);
+  out.append(node('p','不满对应年限留空。回溯起点为周年日或前一共同净值日，向前超过 15 天留空。最差单年只统计有完整年初和年末数据的自然年。'));
+  for (const c of codes){
+    const f=p.info[c];
+    members.push([c,f.name,f.inception||'未核实',p.dates[c][0],overseas(f)?'人民币净值含汇率影响':'人民币净值',...Object.values(sets).map(b=>b[c]?+b[c].toFixed(6)+'%':'')]);
+  }
+  table(out,'成分与成立日',['代码','基金名称','成立日','首条净值','币种口径',...Object.keys(sets)],members);
+  table(out,'各自历史 · 不参与同期排名',['区间',...header],own);
+  if(etfs.length)table(out,'场内 ETF · 未复权收盘价与单位净值',['代码','区间','起始','截止','价格收益','净值收益','收益差','期初溢价','期末溢价'],etfs);
+  const report=$('report');report.replaceChildren(node('h3',label+' · 历史回测结论'));
+  const say=t=>{report.append(node('p',t));csv.push([t])};
+  say(ds[0]+' 至 '+ds.at(-1)+'，共 '+ds.length+' 个共同净值日。一次投入 10 万元，初始配比后持有。');
+  table(report,'基准情景',['组合','年化','最大回撤','回撤峰值日','回撤谷值日','波动率','夏普','终值（元）'],base.map(([n,r])=>[n,pct(r.annual),pct(r.dd),pct(r.vol),decimal(r.sharpe),money(r.final)]),false);
+  if(compare)say(best?leader+' 的同期夏普最高，为 '+decimal(m.sharpe)+'。样本只覆盖各组合均有数据的时期，无法据此判断长期优劣。':'波动率不足以比较夏普。');
+  else say('初始权重为 '+codes.map(c=>c+' '+Number(basket[c].toFixed(4))+'%').join('、')+'。');
+  const yr=Engine.windowDates(ds,1);
+  if(yr.length){
+    const lastYear=Object.entries(sets).map(([name,b])=>{
+      const m=Engine.simulate(p,b,yr);
+      return name+' '+pct(m.total);
+    });
+    say('最近一年重新按初始权重投入的累计收益为 '+lastYear.join('、')+'。统计期从 '+yr[0]+' 到 '+yr.at(-1)+'。');
+  }
+  const hit=base.filter(([,r])=>r.annual>=.10);
+  say((hit.length?'样本中年化达到 10% 的情景及最大回撤为 '+hit.map(([n,r])=>n+' '+pct(r.dd)).join('、')+'。':'基准情景均未达到年化 10%。')+'历史回撤不能确定未来达到 10% 所需承担的风险。');
+  say('分期方案在每月对应日或随后首个共同日投入 1/12，未投入现金按零收益计入总资产。每年再平衡在新年首个共同日按目标权重调整已投资部分。');
+  say('东方财富单位净值，分红和拆分日按披露增长率衔接，近似再投资。人民币 QDII 净值含汇率影响。净值已体现基金运作费用，未扣个人申赎费、税费及滑点，未模拟暂停申购、限额与到账时差。');
+  say('按实际天数年化。波动率用共同观测收益的样本标准差乘年均观测数的平方根。夏普采用算术收益、无风险利率 0%。共同日可能漏掉非重合日的回撤。');
+  say('存在幸存者偏差，未纳入已清盘基金。历史排名不代表未来，10% 是目标，无收益保证。');
+  csv.push([],['日期',...lines.map(([n])=>n+' 净值')]);
+  ds.forEach((d,i)=>csv.push([d,...lines.map(([,v])=>(v[i]/1e5).toFixed(8))]));
+  $('output').hidden=false;$('empty').hidden=true;
+}
+function download(url,file){
+  const a=node('a');a.href=url;a.download=file;document.body.append(a);a.click();a.remove();
+  if(url.startsWith('blob:'))setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+$('csv').onclick=()=>{
+  const quote=x=>{
+    const s=String(x??'');
+    return '"'+(/^[=+@\t\r]|^-[^0-9]/.test(s)?"'":'')+s.replaceAll('"','""')+'"';
+  };
+  const content=csv.map(row=>row.map(quote).join(',')).join('\r\n');
+  download(URL.createObjectURL(new Blob(['\ufeff',content],{type:'text/csv;charset=utf-8'})),'基金回测.csv');
+};
+$('png').onclick=()=>$('plot').toBlob(blob=>download(URL.createObjectURL(blob),'净值对比.png'));
+$('print').onclick=()=>window.print();
+$('q').oninput=search;$('kind').onchange=search;
+$('run').onclick=()=>guard(()=>run());
+$('equal').onclick=()=>{markEdited();equal()};
+$('name').oninput=invalidate;
+$('save').onclick=()=>guard(()=>{
+  Engine.weights(basket);
+  const name=$('name').value.trim();
+  if(!name)throw Error('请先输入篮子名称');
+  if(Object.hasOwn(saved,name)&&!confirm('覆盖同名篮子？'))return;
+  saved={...saved,[name]:{...basket}};
+  try{localStorage.setItem(storageKey,JSON.stringify(saved))}catch{memoryOnly=true}
+  listSaved();$('notice').textContent=memoryOnly?'浏览器禁止持久化，当前仅在本页保存。':'已保存在此浏览器。';
+});
+$('saved').onchange=()=>guard(()=>{
+  const name=$('saved').value;
+  if(name)load(saved[name],name);
+});
+$('upload').onchange=async()=>{
+  try{
+    const d=JSON.parse(await $('upload').files[0].text());
+    if(!d.nav || !Array.isArray(d.funds) || !d.funds.every(f=>/^\d{6}$/.test(f.code)&&typeof f.name==='string') || typeof d.generated!=='string')throw Error('文件不是有效行情快照');
+    data=d;setup();render();guard(()=>run());
+  }catch(e){$('notice').textContent=e.message}
+};
+async function start(){
+  try{saved=JSON.parse(localStorage.getItem(storageKey)||'{}')}catch{memoryOnly=true}
+  const embedded=$('embedded');
+  if(embedded){
+    data=JSON.parse(embedded.textContent);presets=localPresets;
+  }else{
+    [data,presets]=await Promise.all([location.hostname==='127.0.0.1'?'/api/market':'data/snapshot.json','presets.json'].map(async path=>{
+      const r=await fetch(path,{cache:'no-cache'});
+      if(!r.ok)throw Error('行情尚未发布，无法读取 '+path);
+      return r.json();
+    }));
+    delete presets._说明;
+  }
+  setup();load(sample,'验收 · 三只等权');guard(()=>run());
+}
+start().catch(e=>{$('stamp').textContent=e.message});

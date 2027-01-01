@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- 基金篮子和组合回测工作区，可离线运行。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>基金对比与组合回测 · fund-toolkit</title>
+<link rel="stylesheet" href="compare.css">
+</head>
+<body>
+<main>
+<header><strong><i></i> fund-toolkit</strong><span id="stamp">读取本地行情中…</span></header>
+<nav><a href="./">首页</a><a href="compare.html">基金对比</a><a href="monitor.html">限额与溢价</a></nav>
+<div class="intro"><div><h1>基金对比与组合回测</h1><p>初始资金 100,000 元 · 人民币计价 · 共同净值日</p></div>
+<label class="btn">导入行情 JSON<input id="upload" type="file" accept=".json" hidden></label></div>
+<div class="layout">
+<aside>
+<h2>对比篮子 <small id="count"></small></h2>
+<div id="presets"></div>
+<label for="q">全市场搜索</label>
+<div class="pair"><input id="q" type="search" placeholder="代码或基金名称" autocomplete="off"><select id="kind" aria-label="基金类型"><option value="">全部类型</option></select></div>
+<div id="hits"></div><div id="members"></div>
+<div class="pair"><span id="sum"></span><button id="equal">一键等权</button></div>
+<div class="pair"><input id="name" placeholder="输入篮子名称" aria-label="篮子名称" maxlength="36"><button id="save">保存</button></div>
+<select id="saved" aria-label="加载已保存的篮子"></select>
+<button class="go" id="run">开始回测</button>
+<p id="notice" role="status"></p><pre id="command"></pre>
+</aside>
+<article>
+<div id="output" hidden>
+<div class="pair"><h2 id="title"></h2><div><button id="csv">导出 CSV</button> <button id="png">导出 PNG</button></div></div>
+<p id="range"></p><div id="kpis"></div>
+<h3>累计净值曲线 <small>起点为 1</small></h3>
+<canvas id="plot" width="1500" height="800" aria-label="归一化净值对比曲线"></canvas>
+<div id="metrics"></div>
+<div id="report"></div>
+<button id="print">打印一页结论 / 保存 PDF</button>
+</div>
+<div id="empty">选择基金、设置权重后开始回测。</div>
+</article></div>
+</main>
+<script src="engine.js"></script>
+<script src="compare.js"></script>
+</body></html>

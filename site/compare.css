@@ -1,0 +1,33 @@
+/* 组合研究页，桌面双栏，手机单栏，打印时保留一页分析。 */
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0b121b;--box:#111e2a;--line:#26394a;--pale:#abc0d1;--mint:#68e3be}
+body{margin:0;background:var(--bg);color:#eaf2fa;font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1540px;margin:auto;padding:0 3vw 55px}
+header,.intro,.pair,.member{display:flex;justify-content:space-between;align-items:center;gap:8px}
+header{padding:17px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--pale)}
+strong{color:var(--mint);font-size:18px;letter-spacing:.4px}
+i{display:inline-block;width:13px;height:15px;background:linear-gradient(90deg,var(--mint) 25%,transparent 25% 38%,var(--mint) 38% 63%,transparent 63% 76%,var(--mint) 76%);clip-path:polygon(0 66%,38% 66%,38% 33%,76% 33%,76% 0,100% 0,100% 100%,0 100%)}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,3vw,34px);letter-spacing:-.6px}
+h2{font-size:21px}h3{font-size:17px;margin:24px 0 9px}
+.intro{padding:25px 0}.layout{display:grid;grid-template-columns:minmax(310px,29%) 1fr;gap:18px;align-items:start}
+article,aside{background:var(--box);border-radius:15px;padding:21px;border:1px solid var(--line);min-width:0}
+button,.btn,input,select{border-radius:8px;border:1px solid #344c60;color:inherit;background:#192c3b;padding:9px 12px;font:inherit;font-size:14px;min-width:0}
+button,.btn{cursor:pointer;white-space:nowrap}button:hover,.btn:hover{border-color:var(--mint);color:var(--mint)}
+input,select{background:var(--bg)}input{width:100%}#kind{max-width:38%}#saved,.go{width:100%;margin-top:10px}
+.go{background:var(--mint);color:#062821;font-weight:700;font-size:17px;padding:12px}
+p,small,aside>label,pre{color:var(--pale);font-size:14px;font-weight:400}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+#presets{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:14px 0}#presets button:last-child{grid-column:span 2;color:var(--mint)}
+#hits{max-height:250px;overflow:auto}#hits button{white-space:normal;text-align:left;width:100%;margin-top:4px}
+.member{border-bottom:1px solid var(--line);padding:12px 0;font-size:14px}
+.member>span{flex:1;overflow-wrap:anywhere}.member input{width:80px;text-align:right;padding:8px 4px}
+.member button{border:0;background:none;color:var(--pale);font-size:19px;padding:5px}
+aside .pair{margin-top:9px}#notice{margin-top:10px;color:#ffcc86}
+#range{margin:6px 0 17px}#kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#kpis div{background:#0c1722;padding:13px;border-radius:9px;font-size:clamp(18px,1.8vw,28px);font-weight:600}
+#kpis small{display:block}#kpis div:first-child{color:var(--mint)}
+canvas{display:block;width:100%;background:#0c1722;border-radius:9px}
+.scroll{overflow:auto;margin-bottom:9px}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px;text-align:right}
+td,th{padding:10px;border-bottom:1px solid var(--line)}th{background:#192a39;color:var(--pale);font-weight:500}td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:var(--box)}
+#report{margin:24px 0 12px;border-top:1px solid var(--line)}#report p{margin:9px 0;font-size:15px}
+@media(max-width:960px){.layout{grid-template-columns:1fr}article,aside{padding:15px}.intro,.pair,header{flex-wrap:wrap}aside .pair{flex-wrap:nowrap}#kpis{grid-template-columns:1fr 1fr}#stamp{font-size:12px}}
+@media print{body,article,#report p,td,th,td:first-child,th:first-child{color:black;background:white;font-size:10pt}header,.intro,aside,#output>:not(#report),#empty{display:none}main,.layout,article,#report{display:block;padding:0;margin:0;border:0}#report p{font-size:11pt}.scroll{overflow:visible}td,th{padding:4px}}

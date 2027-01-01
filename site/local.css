@@ -1,0 +1,8 @@
+/* 持仓卡片与导航适配手机。 */
+nav{display:flex;gap:8px;flex-wrap:wrap;padding:14px 0}
+nav a{color:var(--mint);background:var(--box);border:1px solid var(--line);padding:8px 14px;border-radius:8px;text-decoration:none}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:18px}
+.card{background:var(--bg);border:1px solid var(--line);padding:16px;border-radius:12px}
+.card.alert,.changed{border-color:#f48080;color:#ffaaaa}
+.card b{font-size:24px}.bar{height:8px;background:#26394a;border-radius:8px;overflow:hidden;margin:10px 0}
+.bar span{display:block;background:var(--mint);height:100%}
