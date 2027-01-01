@@ -41,8 +41,13 @@ jobs:
         shell: bash
         env:
           HAS_PREVIOUS: ${{ steps.previous.outputs.exists }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          if [ "$HAS_PREVIOUS" = true ]; then
+          # 页面变更直接复用最近成功的公开快照，避免行情接口故障阻断页面发布。
+          if [ "$EVENT_NAME" = push ] && [ "$HAS_PREVIOUS" = true ]; then
+            mkdir -p site/data
+            cp "$RUNNER_TEMP/previous.json" site/data/snapshot.json
+          elif [ "$HAS_PREVIOUS" = true ]; then
             python -m fund_toolkit.publish --previous "$RUNNER_TEMP/previous.json"
           else
             python -m fund_toolkit.publish
