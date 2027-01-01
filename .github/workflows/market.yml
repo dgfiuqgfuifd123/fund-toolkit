@@ -1,6 +1,11 @@
 # 每天北京时间 22:00 更新公开市场数据并发布静态站点
 name: 更新基金数据
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - '.github/workflows/market.yml'
   schedule:
     - cron: '0 14 * * *'
   workflow_dispatch:
