@@ -54,6 +54,10 @@
 <div id="empty">选择基金、设置权重后开始回测。</div>
 </article></div>
 </main>
+<dialog id="confirmBox" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+<h2 id="confirmTitle"></h2><p id="confirmText"></p>
+<form method="dialog"><button value="cancel" autofocus>取消</button><button class="primary" value="ok">确认</button></form>
+</dialog>
 <script src="engine.js"></script>
 <script src="app.js"></script>
 <script src="compare.js"></script>

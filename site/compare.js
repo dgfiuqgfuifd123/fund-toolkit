@@ -8,7 +8,7 @@ const decimal=x=>x==null?'':x.toFixed(2);
 const money=x=>x.toLocaleString('zh-CN',{maximumFractionDigits:0});
 const storageKey='fund-toolkit.baskets.v2';
 const hiddenKey='fund-toolkit.hidden-templates.v1';
-const plotColors=['#6de3c0','#91b5ff','#ffca76','#cb9dfa','#f68f99'];
+
 const sample={'017641':100/3,'161130':100/3,'000216':100/3};
 let data, presets, funds, basket={}, saved={}, hidden=[], csv=[], memoryOnly=false, runId=0;
 const selected=new Set();
@@ -44,6 +44,15 @@ function selectedSets(){
   }
   return Object.fromEntries(entries);
 }
+function confirmChange(title,message){
+  const dialog=$('confirmBox');
+  $('confirmTitle').textContent=title;$('confirmText').textContent=message;
+  dialog.returnValue='';
+  return new Promise(resolve=>{
+    dialog.addEventListener('close',()=>resolve(dialog.returnValue==='ok'),{once:true});
+    dialog.showModal();
+  });
+}
 function guard(fn){
   $('notice').textContent=''; $('command').textContent='';
   try{const result=fn();if(result?.catch)result.catch(e=>{$('notice').textContent=e.message})}catch(e){$('notice').textContent=e.message}
@@ -53,7 +62,7 @@ function invalidate(){
   $('output').hidden=true;$('empty').hidden=false;$('notice').textContent='';$('command').textContent='';
   const t=Object.values(basket).reduce((s,v)=>s+v,0);
   $('sum').textContent='合计 '+Number(t.toFixed(6))+'%';
-  $('sum').style.color=Math.abs(t-100)<1e-8?'var(--mint)':'#ffcc86';
+  $('sum').style.color=Math.abs(t-100)<1e-8?'var(--mint)':'var(--warning)';
 }
 function markEdited(){
   if ($('name').value==='验收 · 三只等权'||Object.hasOwn(presets,$('name').value)) $('name').value='';
@@ -97,8 +106,8 @@ function listSaved(){
   const box=$('savedButtons');box.replaceChildren();
   for(const [name,b] of Object.entries(saved)){
     const row=node('div');row.className='templateRow';
-    row.append(pickBox('saved',name),btn(name,()=>{load(b,name);return run()}),btn('删除',()=>{
-      if(!confirm('删除此浏览器中的篮子「'+name+'」？'))return;
+    row.append(pickBox('saved',name),btn(name,()=>{load(b,name);return run()}),btn('删除',async()=>{
+      if(!await confirmChange('删除篮子','删除此浏览器中的篮子「'+name+'」？'))return;
       const next={...saved};delete next[name];
       try{localStorage.setItem(storageKey,JSON.stringify(next))}catch{throw Error('无法更新浏览器存储')}
       selected.delete(pickKey('saved',name));saved=next;listSaved();updateSelection();$('notice').textContent='篮子已删除。';
@@ -123,8 +132,8 @@ function renderTemplates(){
   for(const [name,set] of Object.entries(templates())){
     if(hidden.includes(name))continue;
     const row=node('div');row.className='templateRow';
-    row.append(pickBox('template',name),btn(name,()=>{load(set,name);return run()}),btn('删除',()=>{
-      if(!confirm('删除预置模板「'+name+'」？可随时恢复。'))return;
+    row.append(pickBox('template',name),btn(name,()=>{load(set,name);return run()}),btn('删除',async()=>{
+      if(!await confirmChange('删除模板','删除预置模板「'+name+'」？可随时恢复。'))return;
       selected.delete(pickKey('template',name));invalidate();hidden.push(name);persistHidden();renderTemplates();updateSelection();
     }));
     box.append(row);
@@ -183,7 +192,7 @@ function portfolioCard(name,rows,color){
   table.append(head);
   for(const row of rows){
     const tr=node('tr'),m=row.m;
-    tr.append(node('td',row.label),node('td',m?pct(m.annual):''),node('td',m?pct(m.dd):''));
+    tr.append(node('td',row.label),signedCell(node('td',pct(m?.annual)),m?.annual),signedCell(node('td',pct(m?.dd)),m?.dd));
     const note=node('tr'),cell=node('td',row.count+' 只 · 覆盖 '+row.cover+' · 剔除 '+(row.excluded.join('、')||'无'));
     cell.colSpan=3;cell.className='coverage';
     if(row.weak)cell.append(node('mark','代表性不足'));
@@ -280,32 +289,12 @@ $('addWatch').onclick=()=>guard(()=>{
   if(!empty)$('notice').textContent='保留了原权重，请调整新增基金权重或点击一键等权。';
 });
 function plot(ds,lines){
-  const canvas=$('plot'), ctx=canvas.getContext('2d'),w=canvas.width;
-  const top=85+lines.length*32,bottom=680;
-  let min=1,max=1;
-  for(const [,v] of lines)for(const x of v){min=Math.min(min,x/1e5);max=Math.max(max,x/1e5)}
-  const pad=Math.max(.01,(max-min)*.08);min-=pad;max+=pad;
-  const x=i=>100+i/(ds.length-1)*(w-150),y=v=>bottom-(v-min)/(max-min)*(bottom-top);
-  ctx.fillStyle='#0c1722';ctx.fillRect(0,0,w,800);
-  ctx.font='bold 30px sans-serif';ctx.fillStyle='#ecf3ff';
-  ctx.fillText($('title').textContent+'  ·  一次投入，不再平衡',38,48,1400);
-  ctx.font='24px sans-serif';
-  for(let i=0;i<=5;i++){
-    const n=min+(max-min)*i/5;
-    ctx.fillStyle='#acbdcf';ctx.fillText(n.toFixed(2),20,y(n)+8);
-    ctx.fillStyle='#273847';ctx.fillRect(100,y(n),w-150,2);
-    const k=Math.round((ds.length-1)*i/5);
-    ctx.fillStyle='#acbdcf';ctx.fillText(ds[k],x(k)-Math.min(103,30+i*15),729);
-  }
-  lines.forEach(([name,v],i)=>{
-    ctx.fillStyle=ctx.strokeStyle=plotColors[i];
-    const left=40,h=88+i*32;
-    ctx.fillRect(left,h-17,26,6);ctx.fillText(name,left+37,h-6,1380);
-    ctx.lineWidth=i?3:6;ctx.beginPath();
-    v.forEach((a,j)=>{if(j)ctx.lineTo(x(j),y(a/1e5));else ctx.moveTo(x(j),y(a/1e5))});
-    ctx.stroke();
-  });
-  ctx.fillStyle='#acbdcf';ctx.fillText('东方财富 · 共同披露日 · 分红和折算日按公布增长率衔接 · 历史表现不代表未来',40,780);
+  displaySeries($('plot'),ds,lines);
+  $('png').onclick=()=>{
+    const image=node('canvas');
+    drawSeries(image,ds,lines,false,$('title').textContent);
+    image.toBlob(blob=>download(URL.createObjectURL(blob),'净值对比.png'));
+  };
 }
 async function run(compare=false,preview=null){
   const id=++runId;
@@ -407,7 +396,7 @@ $('csv').onclick=()=>{
   const content=csv.map(row=>row.map(quote).join(',')).join('\r\n');
   download(URL.createObjectURL(new Blob(['\ufeff',content],{type:'text/csv;charset=utf-8'})),'基金回测.csv');
 };
-$('png').onclick=()=>$('plot').toBlob(blob=>download(URL.createObjectURL(blob),'净值对比.png'));
+
 $('print').onclick=()=>window.print();
 $('q').oninput=search;$('kind').onchange=search;
 $('run').onclick=()=>guard(()=>run());
@@ -415,11 +404,11 @@ $('compareSelected').onclick=()=>guard(()=>run(true));
 $('equal').onclick=()=>{markEdited();equal()};
 $('name').oninput=invalidate;
 $('restoreTemplates').onclick=()=>{hidden=[];persistHidden();renderTemplates()};
-$('save').onclick=()=>guard(()=>{
+$('save').onclick=()=>guard(async()=>{
   Engine.weights(basket);
   const name=$('name').value.trim();
   if(!name)throw Error('请先输入篮子名称');
-  if(Object.hasOwn(saved,name)&&!confirm('覆盖同名篮子？'))return;
+  if(Object.hasOwn(saved,name)&&!await confirmChange('覆盖篮子','确认覆盖已有的「'+name+'」？'))return;
   // 仅保存基金代码和对应百分比权重。
   saved={...saved,[name]:Object.fromEntries(Object.entries(basket).map(([code,weight])=>[code,Number(weight)]))};
   try{localStorage.setItem(storageKey,JSON.stringify(saved))}catch{memoryOnly=true}

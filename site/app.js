@@ -87,3 +87,72 @@ async function getNav(data,code){
   }
   return data.nav[code]=await loadingNav.get(code);
 }
+
+// 同一套色值用于图例、曲线和导出的图片。窄屏减少刻度，保留可读字号。
+const plotColors=['#176653','#325fb3','#99520d','#754aa1','#aa3d67'];
+function signedCell(el,value){
+  if(value>0)el.classList.add('gain');
+  if(value<0)el.classList.add('loss');
+  return el;
+}
+function drawSeries(canvas,dates,series,asPercent=false,exportTitle=''){
+  const exporting=!!exportTitle,w=exporting?1500:canvas.clientWidth;
+  if(!w||dates.length<2)return;
+  const h=exporting?800:Math.max(225,Math.min(440,Math.round(w*.48)));
+  const scale=exporting?1:Math.min(3,window.devicePixelRatio||1);
+  canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
+  const ctx=canvas.getContext('2d');
+  ctx.scale(scale,scale);
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);
+  if(exporting){
+    ctx.font='bold 30px sans-serif';ctx.fillStyle='#283733';
+    ctx.fillText(exportTitle+'  ·  一次投入，不再平衡',38,48,1400);
+    ctx.font='24px sans-serif';
+    series.forEach(([name],i)=>{
+      ctx.fillStyle=plotColors[i];ctx.fillRect(40,71+i*32,26,6);
+      ctx.fillText(name,77,82+i*32,1380);
+    });
+    ctx.fillStyle='#576960';
+    ctx.fillText('东方财富 · 共同披露日 · 分红和折算日按公布增长率衔接 · 历史表现不代表未来',40,780);
+  }
+  const fmt=n=>asPercent?(n*100).toFixed(2)+'%':n.toFixed(2);
+  const level=v=>v/1e5-(asPercent?1:0);
+  let min=Infinity,max=-Infinity;
+  for(const [,vs] of series)for(const v of vs){min=Math.min(min,level(v));max=Math.max(max,level(v))}
+  const pad=(max-min)*.09||.01;min-=pad;max+=pad;
+  ctx.font=exporting?'24px sans-serif':w<520?'12px sans-serif':'14px sans-serif';
+  const left=Math.ceil(Math.max(ctx.measureText(fmt(min)).width,ctx.measureText(fmt(max)).width))+(exporting?40:12);
+  const top=exporting?90+series.length*32:16,bottom=h-(exporting?120:33),right=w-(exporting?44:8);
+  const x=i=>left+i/(dates.length-1)*(right-left),y=v=>bottom-(v-min)/(max-min)*(bottom-top);
+  ctx.fillStyle='#576960';ctx.strokeStyle='#dae4de';ctx.lineWidth=exporting?2:1;
+  for(let i=0;i<=4;i++){
+    const n=min+(max-min)*i/4;
+    ctx.fillText(fmt(n),exporting?20:1,y(n)+(exporting?8:4));
+    ctx.beginPath();ctx.moveTo(left,y(n));ctx.lineTo(right,y(n));ctx.stroke();
+  }
+  const ticks=Math.min(dates.length-1,w<470?1:w<770?3:5);
+  for(let i=0;i<=ticks;i++){
+    const k=Math.round((dates.length-1)*i/ticks);
+    ctx.textAlign=i===0?'left':i===ticks?'right':'center';
+    ctx.fillText(dates[k],i===0?left:i===ticks?right:x(k),bottom+(exporting?49:24));
+  }
+  ctx.lineJoin='round';ctx.lineCap='round';ctx.lineWidth=exporting?4:2;
+  series.forEach(([,vs],i)=>{
+    ctx.strokeStyle=plotColors[i];ctx.beginPath();
+    vs.forEach((v,j)=>j?ctx.lineTo(x(j),y(level(v))):ctx.moveTo(x(j),y(level(v))));
+    ctx.stroke();
+  });
+}
+// 每页同一时刻只保留一张动态图，避免重复监听或切换详情后占用内存。
+let chartObserver;
+function displaySeries(canvas,dates,series,asPercent=false){
+  chartObserver?.disconnect();
+  let width=0;
+  function paint(){
+    if(width===canvas.clientWidth)return;
+    width=canvas.clientWidth;
+    drawSeries(canvas,dates,series,asPercent);
+  }
+  chartObserver=new ResizeObserver(paint);
+  chartObserver.observe(canvas);paint();
+}

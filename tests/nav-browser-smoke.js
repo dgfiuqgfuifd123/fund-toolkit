@@ -24,12 +24,53 @@ const server=http.createServer((req,res)=>{
     const page=await browser.newPage({viewport:{width:375,height:812}});
     const errors=[];
     page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
-    page.on('dialog',d=>d.accept());
+
     const url='http://127.0.0.1:'+server.address().port;
     const button=name=>page.getByRole('button',{name,exact:true});
     const check=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    // 检查实际渲染颜色，透明背景向上追溯到实体底色。
+    async function checkTheme(label){
+      for(const width of [1440,375]){
+        await page.setViewportSize({width,height:width===375?812:920});
+        await check();
+        const result=await page.evaluate(async()=>{
+          await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+          const style=el=>getComputedStyle(el);
+          const luminance=color=>{
+            const c=color.match(/[0-9.]+/g).slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+            return c[0]*.2126+c[1]*.7152+c[2]*.0722;
+          };
+          let minimum=Infinity,weakest='',count=0;
+          function measure(el,ink,base){
+            const a=luminance(ink),b=luminance(base);
+            const ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+            count++;
+            if(ratio<minimum){minimum=ratio;weakest=[el.tagName,el.className,ink,base].join(' ')}
+          }
+          for(const el of document.querySelectorAll('body *')){
+            if(!el.getClientRects().length)continue;
+            if(el.matches('canvas')){
+              const ctx=el.getContext('2d');
+              if(ctx.getImageData(0,0,1,1).data.some(v=>v!==255))throw Error('图表非白底');
+              for(const color of plotColors){const rgb=color.slice(1).match(/../g).map(v=>parseInt(v,16));measure(el,'rgb('+rgb.join(',')+')','rgb(255,255,255)')}
+            }
+            if(!el.matches('input,select')&&![...el.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()))continue;
+            let parent=el;
+            while(parent.parentElement&&style(parent).backgroundColor==='rgba(0, 0, 0, 0)')parent=parent.parentElement;
+            const bg=style(parent).backgroundColor;
+            measure(el,style(el).color,bg);
+            if(el.placeholder)measure(el,getComputedStyle(el,'::placeholder').color,bg);
+          }
+          return {minimum,weakest,count,background:style(document.body).backgroundColor};
+        });
+        assert.equal(result.background,'rgb(247, 248, 246)');
+        assert.ok(result.count>5&&result.minimum>=4.5,JSON.stringify(result));
+        console.log('浅色检查',label,width,result.count,'最低对比度',result.minimum.toFixed(2));
+      }
+    }
     await page.goto(url+'/index.html');
     await page.locator('.fundRow').first().waitFor();
+    await checkTheme('基金搜索');
     for(const code of ['006373','000216']){
       await page.locator('#query').fill(code);
       await page.locator('.fundRow').filter({hasText:code}).first().click();
@@ -37,6 +78,7 @@ const server=http.createServer((req,res)=>{
       assert.equal(await page.locator('.periodTable tr').count(),7);
       console.log(code,await page.locator('.latest').innerText(),await page.locator('article p').nth(1).innerText());
       if(code==='006373'){
+        await checkTheme('基金详情');
         console.log('详情元数据',await page.locator('article p').first().innerText());
         assert.ok(market.subscriptions?.[code]?.[0]);
         assert.ok((await page.locator('article p').nth(1).innerText()).includes(market.subscriptions[code][0]));
@@ -49,6 +91,7 @@ const server=http.createServer((req,res)=>{
     }
     await page.getByRole('link',{name:'自选',exact:true}).click();
     await page.reload();
+    await page.locator('.watchHead').waitFor();await checkTheme('自选');
     for(const c of ['006373','000216'])await page.getByLabel('选择 '+c).check();
     await button('等权生成篮子并回测').click();
     await page.locator('#output').waitFor({timeout:60000});
@@ -57,7 +100,11 @@ const server=http.createServer((req,res)=>{
     await check();
     await page.locator('#name').fill('测试2');await button('保存').click();
     const B=page.locator('#presets .templateRow').filter({hasText:'B 四类等权'});
-    await B.getByText('删除').click();await page.reload();
+    await B.getByText('删除').click();await page.getByRole('dialog').waitFor();
+    await checkTheme('确认弹窗');
+    await button('取消').click();assert.ok(await B.isVisible());
+    await B.getByText('删除').click();await button('确认').click();
+    await B.waitFor({state:'detached'});await page.reload();
     await button('恢复预置模板').click();await B.waitFor();
     await page.locator('#watchPicker summary').click();
     for(const c of ['006373','000216'])await page.locator('#watchOptions input[value="'+c+'"]').check();
@@ -74,6 +121,11 @@ const server=http.createServer((req,res)=>{
     console.log(await page.locator('#range').innerText(),await page.locator('#conclusion').innerText());
     console.log(await page.locator('.fairCard').last().innerText());
     await check();
+    await checkTheme('组合回测与持仓分析');
+    const imagePromise=page.waitForEvent('download');
+    await button('导出 PNG').click();
+    const png=fs.readFileSync(await (await imagePromise).path());
+    assert.equal(png.readUInt32BE(16),1500);assert.equal(png.readUInt32BE(20),800);
     const groups=page.locator('.holdGroup');
     assert.deepEqual(await groups.locator('h4').allTextContents(),['测试2','B 四类等权','C 目标配置']);
     assert.equal(await groups.nth(0).locator('a.holdRow').count(),2);
@@ -135,6 +187,12 @@ const server=http.createServer((req,res)=>{
     await page.goto(url+'/monitor.html');
     await page.getByRole('heading',{name:'申购限额监控'}).waitFor();
     assert.doesNotMatch(await page.locator('body').innerText(),/溢价/);
+    await checkTheme('申购限额');
+    // 只读取本地首页模板，不提供或访问任何个人金额文件。
+    await page.route(url+'/local-preview',route=>route.fulfill({contentType:'text/html',body:fs.readFileSync(path.resolve(root,'../local/index.html'),'utf8')}));
+    await page.route(url+'/api/portfolio',route=>route.fulfill({json:{error:'未配置持仓'}}));
+    await page.goto(url+'/local-preview');
+    await page.getByText('持仓尚未配置').waitFor();await checkTheme('本地首页');
     assert.deepEqual(errors,[]);
     console.log('自选双向联动、模板恢复、三组合、卡片顺序、申购监控与手机宽度通过');
   }finally{await browser.close();server.close()}

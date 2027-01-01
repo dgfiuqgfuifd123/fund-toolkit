@@ -1,20 +1,42 @@
 /* 组合研究页，桌面双栏，手机单栏，打印时保留一页分析。 */
 *{box-sizing:border-box}
-:root{color-scheme:dark;--bg:#0b121b;--box:#111e2a;--line:#26394a;--pale:#abc0d1;--mint:#68e3be}
-body{margin:0;background:var(--bg);color:#eaf2fa;font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+:root{
+ color-scheme:light;
+ --bg:#f7f8f6;--box:#fff;--ink:#283733;--pale:#576960;--line:#dce5df;
+ --mint:#176653;--soft:#e8f4ee;--wash:#f1f6f3;--field:#82968b;
+ --gain:#b0444b;--loss:#207452;--warning:#8a531a;
+ --shadow:0 4px 18px rgb(40 66 53 / 5%);
+}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
 main{max-width:1540px;margin:auto;padding:0 3vw 55px}
 header,.intro,.pair,.member{display:flex;justify-content:space-between;align-items:center;gap:8px}
-header{padding:17px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--pale)}
+header{padding:20px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--pale)}
 strong{color:var(--mint);font-size:18px;letter-spacing:.4px}
 i{display:inline-block;width:13px;height:15px;background:linear-gradient(90deg,var(--mint) 25%,transparent 25% 38%,var(--mint) 38% 63%,transparent 63% 76%,var(--mint) 76%);clip-path:polygon(0 66%,38% 66%,38% 33%,76% 33%,76% 0,100% 0,100% 100%,0 100%)}
 h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,3vw,34px);letter-spacing:-.6px}
 h2{font-size:21px}h3{font-size:17px;margin:24px 0 9px}
-.intro{padding:25px 0}.layout{display:grid;grid-template-columns:minmax(310px,29%) 1fr;gap:18px;align-items:start}
-article,aside{background:var(--box);border-radius:15px;padding:21px;border:1px solid var(--line);min-width:0}
-button,.btn,input,select{border-radius:8px;border:1px solid #344c60;color:inherit;background:#192c3b;padding:9px 12px;font:inherit;font-size:14px;min-width:0}
-button,.btn{cursor:pointer;white-space:nowrap}button:hover,.btn:hover{border-color:var(--mint);color:var(--mint)}
-input,select{background:var(--bg)}input{width:100%}#kind{max-width:38%}#saved,.go{width:100%;margin-top:10px}
-.go{background:var(--mint);color:#062821;font-weight:700;font-size:17px;padding:12px}
+.intro{padding:20px 0 28px}.layout{display:grid;grid-template-columns:minmax(320px,29%) minmax(0,1fr);gap:22px;align-items:start}
+article,aside{background:var(--box);border-radius:18px;box-shadow:var(--shadow);padding:26px;border:1px solid var(--line);min-width:0}
+button,.btn,input,select{border-radius:10px;border:1px solid #c4dad0;color:var(--mint);background:var(--wash);padding:10px 13px;font:inherit;font-size:14px;min-width:0}
+button,.btn{cursor:pointer;white-space:nowrap}button:enabled:hover,.btn:hover{border-color:var(--mint);background:var(--soft)}
+input,select{background:var(--box);color:var(--ink);border-color:var(--field)}input{width:100%}#kind{max-width:38%}#saved,.go{width:100%;margin-top:10px}
+.go,.primary{background:var(--mint);border-color:var(--mint);color:white;font-weight:600}
+.go{font-size:17px;padding:12px}
+.go:enabled:hover,.primary:enabled:hover{background:#105544}
+input::placeholder{color:#65756c;opacity:1}
+:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+::selection{background:#c7e7d9;color:var(--ink)}
+summary{color:var(--mint)}
+nav a.active,nav a[aria-current]{font-weight:650}
+#view>p:first-child{margin-bottom:12px}
+.fundRow:first-of-type{border-radius:15px 15px 0 0}
+.fundRow:last-child{border-radius:0 0 15px 15px;border:0}
+.fundRow:only-of-type{border-radius:15px}
+dialog{max-width:min(90vw,400px);width:100%;border:1px solid var(--line);background:var(--box);color:var(--ink);padding:24px;border-radius:18px;box-shadow:0 15px 50px rgb(36 69 53 / 15%)}
+dialog::backdrop{background:rgb(74 104 91 / 24%)}
+dialog p{margin:12px 0 22px;font-size:16px;overflow-wrap:anywhere}
+dialog form{display:flex;justify-content:flex-end;gap:12px}
+dialog button{min-width:84px}
 p,small,aside>label,pre{color:var(--pale);font-size:14px;font-weight:400}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
 #templateBox{margin:14px 0;color:var(--pale)}summary{cursor:pointer}
 #presets{display:grid;gap:6px;margin:10px 0}.templateRow{display:flex;gap:6px}.templateRow button:first-child{flex:1;white-space:normal}
@@ -23,14 +45,14 @@ p,small,aside>label,pre{color:var(--pale);font-size:14px;font-weight:400}pre{whi
 .templateRow .pick{display:flex;align-items:center;flex:0 0 auto}
 .pick input{width:20px;height:20px;accent-color:var(--mint)}
 #compareSelected{width:100%;margin:8px 0;font-size:15px}
-#compareSelected:disabled{opacity:.55;cursor:default}
+
 .plotLegend{display:flex;gap:8px 16px;flex-wrap:wrap;margin:8px 0}
 .plotLegend span{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere;font-size:15px}
 .plotLegend i{width:12px;height:12px;clip-path:none;border-radius:3px}
-#comboCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:8px}
+#comboCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(275px,100%),1fr));gap:14px}
 .periodTable{width:100%;white-space:normal;text-align:right;margin:8px 0;font-size:15px}
-.periodTable td,.periodTable th{padding:6px 4px;position:static;background:transparent}
-.periodTable th{color:var(--pale);background:#192a39}
+.periodTable td,.periodTable th{padding:9px 4px;position:static;background:transparent}
+.periodTable th{color:var(--pale);background:var(--wash)}
 .periodTable td small{display:block;font-size:12px;overflow-wrap:anywhere}
 .periodTable td:first-child,.periodTable th:first-child{text-align:left}
 .fairCard>p{margin:6px 0}
@@ -38,15 +60,15 @@ p,small,aside>label,pre{color:var(--pale);font-size:14px;font-weight:400}pre{whi
 .member{border-bottom:1px solid var(--line);padding:12px 0;font-size:14px}
 .member>span{flex:1;overflow-wrap:anywhere}.member input{width:80px;text-align:right;padding:8px 4px}
 .member button{border:0;background:none;color:var(--pale);font-size:19px;padding:5px}
-aside .pair{margin-top:9px}#notice{margin-top:10px;color:#ffcc86}
+aside .pair{margin-top:9px}#notice{margin-top:10px;color:var(--warning)}
 #range{margin:6px 0 17px}
-canvas{display:block;width:100%;background:#0c1722;border-radius:9px}
+canvas{display:block;width:100%;background:var(--box);border-radius:9px}
 .scroll{overflow:auto;margin-bottom:9px}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px;text-align:right}
-td,th{padding:10px;border-bottom:1px solid var(--line)}th{background:#192a39;color:var(--pale);font-weight:500}td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:var(--box)}
+td,th{padding:10px;border-bottom:1px solid var(--line)}th{background:var(--wash);color:var(--pale);font-weight:500}td:first-child,th:first-child{text-align:left;position:sticky;left:0}td:first-child{background:var(--box)}
 #report{margin:24px 0 12px;border-top:1px solid var(--line)}#report p{margin:9px 0;font-size:15px}
 .fairGroup{margin:14px 0 22px}.fairGroup h4{font-size:18px;margin:0 0 8px;color:var(--mint)}
-.fairCard{border:1px solid var(--line);border-radius:10px;padding:12px;margin:7px 0;min-width:0}
-.fairCard strong{font-size:16px;overflow-wrap:anywhere;color:#eaf2fa}
+.fairCard{border:1px solid var(--line);background:var(--box);border-radius:14px;padding:15px;margin:7px 0;min-width:0}
+.fairCard strong{font-size:16px;overflow-wrap:anywhere;color:var(--ink)}
 .fairMetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
 .fairMetrics small,.fairExtra small{display:block;font-size:14px}
 .fairMetrics b{font-size:clamp(16px,2vw,22px);overflow-wrap:anywhere}
@@ -55,13 +77,13 @@ td,th{padding:10px;border-bottom:1px solid var(--line)}th{background:#192a39;col
 .fairExtra span{font-size:15px;overflow-wrap:anywhere}
 #reportBox{margin-top:20px;border-top:1px solid var(--line);padding-top:12px}
 [hidden]{display:none!important}
-@media(max-width:960px){.layout{grid-template-columns:1fr}article,aside{padding:15px}.intro,.pair,header{flex-wrap:wrap}aside .pair{flex-wrap:nowrap}#stamp{font-size:12px}}
-@media print{body,article,#report p,td,th,td:first-child,th:first-child{color:black;background:white;font-size:10pt}header,.intro,aside,nav,#output>:not(#reportBox),#reportBox>summary,#print,#empty{display:none}main,.layout,article,#report,#reportBox{display:block;padding:0;margin:0;border:0}#report p{font-size:11pt}.scroll{overflow:visible}td,th{padding:4px}}
+@media(max-width:960px){.layout{grid-template-columns:1fr}article,aside{padding:16px}.intro,.pair,header{flex-wrap:wrap}aside .pair{flex-wrap:nowrap}#stamp{font-size:12px}}
+@media print{body,article,#report p,td,th,td:first-child,th:first-child{color:var(--ink);background:white;font-size:10pt}header,.intro,aside,nav,#output>:not(#reportBox),#reportBox>summary,#print,#empty{display:none}main,.layout,article,#report,#reportBox{display:block;padding:0;margin:0;border:0}#report p{font-size:11pt}.scroll{overflow:visible}td,th{padding:4px}}
 /* 搜索、自选和组合共用的触控布局 */
 a{color:var(--mint);text-decoration:none;overflow-wrap:anywhere}
-nav{display:flex;gap:10px 22px;flex-wrap:wrap;padding:15px 0}
-nav a{color:var(--pale);font-size:15px;padding:4px 0}
-nav a:hover,nav a.active,nav a[aria-current]{color:var(--mint);box-shadow:0 2px var(--mint)}
+nav{display:flex;gap:6px;flex-wrap:wrap;padding:16px 0 20px}
+nav a{color:var(--pale);font-size:15px;padding:8px 15px;border-radius:10px;font-weight:500}
+nav a:hover,nav a.active,nav a[aria-current]{color:var(--mint);background:var(--soft)}
 .explore{max-width:930px}
 .explore article{margin:12px 0}
 .explore h2,#title{overflow-wrap:anywhere}
@@ -69,32 +91,32 @@ nav a:hover,nav a.active,nav a[aria-current]{color:var(--mint);box-shadow:0 2px 
 #finder .pair{margin:14px 0;flex-wrap:nowrap}
 .explore input,.explore select,#q,#name{font-size:16px}
 #stamp{color:var(--pale)}
-.fundRow{display:flex;flex-wrap:wrap;align-items:center;gap:5px 16px;justify-content:space-between;padding:15px 10px;border-bottom:1px solid var(--line);color:inherit}
-.fundRow:hover{background:var(--box);color:var(--mint)}
+.fundRow{display:flex;flex-wrap:wrap;align-items:center;gap:5px 16px;justify-content:space-between;padding:17px 18px;border-bottom:1px solid var(--line);background:var(--box);color:var(--mint)}
+.fundRow:hover{background:var(--wash)}
 .latest{margin:18px 0 10px}.latest b{display:block;font-size:32px;color:var(--mint)}
 .periods{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:12px 0}
 .periods button{padding:10px 1px}
-.periods button[aria-pressed=true]{color:#062821;background:var(--mint)}
+.periods button[aria-pressed=true],.periods button[aria-pressed=true]:hover{color:white;background:var(--mint)}
 .explore canvas{margin:8px 0}
-#message,.changed,.explore .changed{color:#ff929a}
+#message,.changed,.explore .changed{color:var(--gain)}
 #watchPicker{padding:12px 0;margin:10px 0;border-block:1px solid var(--line);color:var(--mint)}
 #watchOptions{max-height:270px;overflow:auto;margin:10px 0}
 #watchOptions label,.watchRow{display:flex;align-items:center;gap:12px;padding:9px 0}
 .watchRow a{flex:1}.watchRow small{display:block}
 .watchRow input,#watchOptions input{width:20px;height:20px;flex:none;accent-color:var(--mint)}
-button:disabled{opacity:.55;cursor:default}
-.verdict{padding:16px 18px;background:#122d31;border-left:3px solid var(--mint);border-radius:6px;margin-top:16px}
-.verdict p{font-size:17px;color:#effbf9;overflow-wrap:anywhere}
+button:disabled{color:var(--pale);background:#edf1ee;border-color:var(--line);cursor:not-allowed}
+.verdict{padding:18px 20px;background:var(--soft);border-left:3px solid var(--mint);border-radius:12px;margin-top:18px}
+.verdict p{font-size:17px;color:var(--ink);overflow-wrap:anywhere}
 .verdict small{color:var(--mint)}
 .fairCard .periodTable tr:has(+ tr .coverage) td{border-bottom:0;padding-bottom:1px}
 .periodTable td.coverage{color:var(--pale);font-size:13px;line-height:1.6;padding:0 4px 8px;overflow-wrap:anywhere}
-.coverage mark{color:#ffd190;background:#57351d;padding:2px 5px;border-radius:4px;margin-left:6px;display:inline-block;font-weight:700}
+.coverage mark{color:var(--warning);background:#fff1d9;padding:2px 5px;border-radius:4px;margin-left:6px;display:inline-block;font-weight:700}
 .periodTable tr:first-child th{position:static}
 #output{scroll-margin-top:12px}
 @media(max-width:590px){
  .periods{grid-template-columns:repeat(3,1fr)}
  .explore .periodTable{table-layout:fixed}
- nav{gap:8px 14px}.intro{padding:10px 0 20px}
+ nav{gap:4px}nav a{padding:8px 7px;font-size:14px}.intro{padding:10px 0 20px}
  .layout{grid-template-columns:minmax(0,1fr)}
  .fairCard{padding:11px}
  .watchRow{gap:8px}.explore article{padding:14px}
@@ -110,23 +132,24 @@ button:disabled{opacity:.55;cursor:default}
 .watchRow input{scroll-margin-top:145px}
 #pickHint{margin-bottom:9px}
 /* 持仓分析沿用曲线图例配色，涨跌同时用符号与颜色表达。 */
+#output>.pair,#holdings>.pair{flex-wrap:wrap}
 #holdings{margin-top:26px}
 #holdings h3{margin:0;font-size:20px}
 #holdPeriods{display:flex;gap:4px;padding:4px;background:var(--bg);border-radius:10px}
 #holdPeriods button{padding:7px 12px;background:transparent;color:var(--pale);border-color:transparent}
-#holdPeriods button[aria-pressed=true]{background:#21413f;color:var(--mint);font-weight:700}
+#holdPeriods button[aria-pressed=true]{background:var(--mint);color:white;font-weight:700}
 #holdBasis{margin:8px 0 12px}
-.holdGroup{border:1px solid var(--line);border-radius:12px;margin:12px 0;overflow:hidden}
+.holdGroup{background:var(--box);border:1px solid var(--line);border-radius:12px;margin:12px 0;overflow:hidden}
 .holdGroup h4{margin:0;padding:13px 14px 7px;overflow-wrap:anywhere;font-size:17px}
 .holdRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(78px,14%) minmax(116px,22%);align-items:center;gap:10px;padding:13px 14px;color:inherit;border-top:1px solid var(--line)}
 .holdRow span{min-width:0;overflow-wrap:anywhere}
 .holdRow span+span{text-align:right}
 .holdRow b{font-weight:550;line-height:1.4;display:block}
 .holdRow small{display:block;margin-top:3px;font-size:13px}
-.holdHeading{border:0;color:var(--pale);background:#11212f;font-size:14px;padding-block:9px}
-a.holdRow:hover,a.holdRow:focus-visible{background:#192e3e;outline-offset:-2px}
+.holdHeading{border:0;color:var(--pale);background:var(--wash);font-size:14px;padding-block:9px}
+a.holdRow:hover,a.holdRow:focus-visible{background:var(--wash);outline-offset:-2px}
 .holdReturn{font-weight:650}
-.holdReturn.gain{color:#ff8188}.holdReturn.loss{color:#51d8a0}
+.gain{color:var(--gain)}.loss{color:var(--loss)}
 @media(max-width:590px){
  #holdPeriods{width:100%}#holdPeriods button{flex:1;padding:8px 0}
  .holdRow{grid-template-columns:minmax(0,1fr) 23% 31%;gap:5px;padding:11px 8px;font-size:14px}

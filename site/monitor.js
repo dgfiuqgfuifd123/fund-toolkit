@@ -52,29 +52,15 @@ function limits(){
     view.append(row);
   }
 }
-function draw(canvas,p,code,ds){
-  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
-  ctx.clearRect(0,0,w,h);
-  if(ds.length<2)return;
-  const values=Engine.single(p,code,ds).map(x=>x/100000-1);
-  const lo=Math.min(...values),hi=Math.max(...values),pad=(hi-lo)*.1||.01;
-  const x=i=>124+(w-158)*i/(ds.length-1),y=v=>26+(h-92)*(hi+pad-v)/(hi-lo+2*pad);
-  ctx.font='26px sans-serif';ctx.fillStyle='#b5cbdc';
-  for(let i=0;i<=4;i++){
-    const v=lo-pad+i*(hi-lo+2*pad)/4;
-    ctx.strokeStyle='#25394a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(124,y(v));ctx.lineTo(w-34,y(v));ctx.stroke();
-    ctx.fillText(percent(v),10,y(v)+8,106);
-  }
-  ctx.fillText(ds[0],124,h-16);ctx.fillText(ds.at(-1),w-184,h-16);
-  ctx.beginPath();values.forEach((v,i)=>i?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v)));
-  ctx.strokeStyle='#68e3be';ctx.lineWidth=4;ctx.stroke();
-}
 async function detail(code){
   const f=byCode.get(code);
   if(!f){view.append(ui('p','目录未收录该基金'));return}
   const card=ui('article'),head=ui('div','','pair');
   const toggle=action('',()=>{changeWatch(code,!watchCodes().includes(code));refresh()});
-  function refresh(){toggle.textContent=watchCodes().includes(code)?'移出自选':'加入自选'}
+  function refresh(){
+    const added=watchCodes().includes(code);
+    toggle.textContent=added?'移出自选':'加入自选';toggle.classList.toggle('primary',!added);
+  }
   refresh();head.append(ui('h2',f.name),toggle);
   const subs=ui('p',status(code),tracked.get(code)?.changed?'changed':'');
   const latest=ui('div','正在读取历史净值…','latest');
@@ -92,11 +78,12 @@ async function detail(code){
       const start=months?Engine.shift(ds.at(-1),-months):ds[0];
       const dates=ds.filter(d=>d>=start);
       for(const button of tabs.children)button.setAttribute('aria-pressed',String(+button.value===months));
-      draw(canvas,p,code,dates);
+
       const m=dates.length>=2?Engine.metrics(dates,Engine.single(p,code,dates)):null;
       caption.textContent=m?dates[0]+' 至 '+dates.at(-1)+' · 实际区间增长 '+percent(m.total)+
         (ds[0]>start?'（历史不足，仅示可用区间）':!months&&ds[0]!==f.inception?'（首条净值起）':''):'所选区间可用净值不足';
       canvas.hidden=!m;
+      if(m)displaySeries(canvas,dates,[[f.name,Engine.single(p,code,dates)]],true);
     }
     for(const [name,n] of periods){const b=action(name,()=>show(n));b.value=n;tabs.append(b)}
     card.append(ui('h3','净值增长趋势'),tabs,canvas,caption);
@@ -107,7 +94,7 @@ async function detail(code){
     for(const y of Engine.horizons){
       const m=Engine.fundPeriod(p,code,y),tr=ui('tr'),label=ui('td','近 '+y+' 年');
       if(!m)label.append(ui('small','历史不足 · '+(f.inception?'成立 '+f.inception:'成立日未核实，首条净值 '+ds[0])));
-      tr.append(label,ui('td',percent(m?.annual)),ui('td',percent(m?.dd)));t.append(tr);
+      tr.append(label,signedCell(ui('td',percent(m?.annual)),m?.annual),signedCell(ui('td',percent(m?.dd)),m?.dd));t.append(tr);
     }
     card.append(ui('h3','收益与回撤'),t,ui('p','按份额原币种净值计算，分红折算按披露增长率衔接。历史表现不代表未来。'));
   }catch(e){card.append(ui('p',e.message,'changed'),action('重新加载',route));if(!latest.querySelector('b'))latest.textContent='净值暂不可用'}
@@ -119,6 +106,7 @@ async function watch(token){
     sessionStorage.setItem(draftKey,JSON.stringify([...selected]));
     location.href='compare.html#from-watch';
   });
+  submit.className='primary';
   const head=ui('div','','watchHead'),bar=ui('div','','pair'),counts=ui('p'),hint=ui('p','','changed');
   hint.setAttribute('role','status');
   function update(){
@@ -148,7 +136,7 @@ async function watch(token){
       try{
         const points=await getNav(data,code),last=points.at(-1);
         const m=Engine.fundPeriod(Engine.prepare(data,[code],true),code,1);
-        price.textContent='净值 '+last[1]+'（'+last[0]+'） · 近 1 年涨幅 '+(m?percent(m.total):'历史不足');
+        price.replaceChildren('净值 '+last[1]+'（'+last[0]+'） · 近 1 年涨幅 ',signedCell(ui('span',m?percent(m.total):'历史不足'),m?.total));
       }catch(e){price.textContent=e.message;price.className='changed'}
     });
   }
@@ -156,6 +144,7 @@ async function watch(token){
   await Promise.all([worker(),worker(),worker()]);
 }
 function route(){
+  chartObserver?.disconnect();chartObserver=null;
   const key=location.hash.slice(1)||document.body.dataset.home;
   version++;view.replaceChildren();el('message').textContent='';el('finder').hidden=key!=='search';
   for(const a of document.querySelectorAll('nav a'))a.classList.toggle('active',a.hash==='#'+key);
