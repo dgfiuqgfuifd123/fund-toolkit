@@ -77,3 +77,33 @@ def etfs():
     """读取场内 ETF 报价与折价率。"""
     return require(ak_module().fund_etf_spot_em(),
                    ["代码", "最新价", "IOPV实时估值", "基金折价率"])
+
+
+def selected_etfs(codes):
+    """优先读取 AkShare，失败时仅请求配置中的 ETF 公开报价。"""
+    try:
+        return etfs()
+    except Exception as exc:
+        print("AkShare ETF 行情失败，尝试指定代码公开接口：" + str(exc), flush=True)
+    import json
+    from urllib.parse import urlencode
+    from urllib.request import Request, urlopen
+    import pandas as pd
+    symbols = list(map(code, codes))
+    if not symbols:
+        raise ValueError("未配置 ETF 代码")
+    secids = [("1." if s.startswith(("5", "6", "9")) else "0.") + s for s in symbols]
+    url = "https://push2.eastmoney.com/api/qt/ulist.np/get?" + urlencode({
+        "secids": ",".join(secids), "fields": "f12,f2,f402,f441,f297",
+        "fltt": "2", "invt": "2"})
+    req = Request(url, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://fund.eastmoney.com/"})
+    with urlopen(req, timeout=30) as response:
+        payload = json.loads(response.read().decode("utf-8-sig"))
+    if payload.get("rc") != 0 or not payload.get("data"):
+        raise ValueError("ETF 公开接口返回异常")
+    diff = payload["data"].get("diff", [])
+    rows = diff.values() if isinstance(diff, dict) else diff
+    return require(pd.DataFrame([{"代码": str(r["f12"]), "最新价": r["f2"],
+                                  "IOPV实时估值": r["f441"], "基金折价率": r["f402"],
+                                  "数据日期": str(r.get("f297", ""))} for r in rows]),
+                   ["代码", "最新价", "IOPV实时估值", "基金折价率"])
