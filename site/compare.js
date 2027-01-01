@@ -61,7 +61,7 @@ function invalidate(){
   runId++;
   $('output').hidden=true;$('empty').hidden=false;$('notice').textContent='';$('command').textContent='';
   const t=Object.values(basket).reduce((s,v)=>s+v,0);
-  $('sum').textContent='合计 '+Number(t.toFixed(6))+'%';
+  $('sum').textContent='合计 '+weightLabel(t);
   $('sum').style.color=Math.abs(t-100)<1e-8?'var(--mint)':'var(--warning)';
 }
 function markEdited(){
@@ -77,7 +77,7 @@ function render(){
     label.append(node('br'),node('small',c+' · '+(data.nav[c]?.length?'已缓存':'待补行情')));
     row.className='member';
     const input=node('input');input.type='number';input.step='any';input.min=0;input.max=100;
-    input.value=Number(w.toFixed(6));input.setAttribute('aria-label',c+' 百分比权重');
+    input.value=Number(w.toFixed(1));input.setAttribute('aria-label',c+' 百分比权重');
     input.oninput=()=>{markEdited();basket[c]=Number(input.value);invalidate()};
     const remove=btn('×',()=>{markEdited();delete basket[c];render()});remove.setAttribute('aria-label','移除 '+c);
     row.append(label,input,'% ',remove);list.append(row);
@@ -164,7 +164,7 @@ function table(where,title,head,rows,record=true){
 }
 const header=['标的','年化','最大回撤','回撤峰值日','回撤谷值日','波动率','夏普','最差单年','终值（元）','累计收益','起始','截止','观测数'];
 function summary(name,m){
-  return m?[name,pct(m.annual),pct(m.dd),m.ddStart,m.ddEnd,pct(m.vol),decimal(m.sharpe),m.worstYear?m.worstYear+' '+pct(m.worst):'',decimal(m.final),pct(m.total),m.start,m.end,m.count]:[name,...Array(header.length-1).fill('')];
+  return m?[name,pct(m.annual),pct(m.dd),m.ddStart,m.ddEnd,pct(m.vol),decimal(m.sharpe),m.worstYear?m.worstYear+' '+pct(m.worst):'',money(m.final),pct(m.total),m.start,m.end,m.count]:[name,...Array(header.length-1).fill('')];
 }
 // 曲线与排名只使用完整的原组合。长期行单独报告成分缺失。
 function conclusion(base){
@@ -233,7 +233,7 @@ function renderHoldings(p,sets){
       row.href=($('embedded')?'https://dgfiuqgfuifd123.github.io/fund-toolkit/':'monitor.html')+'#fund/'+code;
       row.className='holdRow';row.dataset.code=code;
       identity.append(node('b',f.name),node('small',code+' · '+(f.type||'类型未披露')));
-      const ratio=node('span',Number(weight.toFixed(4))+'%');
+      const ratio=node('span',weightLabel(weight));
       result.className='holdReturn';row.append(identity,ratio,result);group.append(row);
       entries.push({code,result,column});
     }
@@ -351,7 +351,7 @@ async function run(compare=false,preview=null){
   csv.push(['单只基金 · 共同窗口'],['区间',...header],...fair,[]);
   for (const c of codes){
     const f=p.info[c];
-    members.push([c,f.name,f.inception||'未核实',p.dates[c][0],overseas(f)?'人民币净值含汇率影响':'人民币净值',...Object.values(sets).map(b=>b[c]?+b[c].toFixed(6)+'%':'')]);
+    members.push([c,f.name,f.inception||'未核实',p.dates[c][0],overseas(f)?'人民币净值含汇率影响':'人民币净值',...Object.values(sets).map(b=>b[c]?weightLabel(b[c]):'')]);
   }
   table(out,'成分与成立日',['代码','基金名称','成立日','首条净值','币种口径',...Object.keys(sets)],members);
   table(out,'各自历史 · 不参与同期排名',['区间',...header],own);
@@ -361,7 +361,7 @@ async function run(compare=false,preview=null){
   table(report,'基准情景',['组合','年化','最大回撤','回撤峰值日','回撤谷值日','波动率','夏普','终值（元）'],base.map(([n,r])=>[n,pct(r.annual),pct(r.dd),r.ddStart,r.ddEnd,pct(r.vol),decimal(r.sharpe),money(r.final)]),false);
   say(conclusion(base));
   say('全共同区间使用全部成分。分年限表按合格成分归一化，剔除后的结果不参与排名。');
-  if(!compare)say('初始权重为 '+codes.map(c=>c+' '+Number(Object.values(sets)[0][c].toFixed(4))+'%').join('、')+'。');
+  if(!compare)say('初始权重为 '+codes.map(c=>c+' '+weightLabel(Object.values(sets)[0][c])).join('、')+'。');
   const yr=Engine.windowDates(ds,1);
   if(yr.length){
     const lastYear=Object.entries(sets).map(([name,b])=>{
@@ -404,7 +404,7 @@ $('compareSelected').onclick=()=>guard(()=>run(true));
 $('equal').onclick=()=>{markEdited();equal()};
 $('name').oninput=invalidate;
 $('restoreTemplates').onclick=()=>{hidden=[];persistHidden();renderTemplates()};
-$('importBasket').onclick=()=>importBasketDialog((name,b)=>{
+document.getElementById('importBasket').onclick=()=>importBasketDialog((name,b)=>{
   if(!funds)throw Error('请等待基金目录加载');
   const unknown=Object.keys(b).filter(c=>!funds.has(c));
   if(unknown.length)throw Error('目录未收录 '+unknown.join('、'));

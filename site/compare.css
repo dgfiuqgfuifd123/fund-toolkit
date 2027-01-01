@@ -164,3 +164,6 @@ a.holdRow:hover,a.holdRow:focus-visible{background:var(--wash);outline-offset:-2
 .transferDialog p{overflow-wrap:anywhere}
 .templateRow{flex-wrap:wrap}
 .templateRow button:first-of-type{flex:1 1 80px}
+
+/* 保留旧浏览器的弹窗展示和可滚动内容。 */
+.dialogFallback{display:block;position:fixed;inset:10% 0 auto;z-index:20;background:var(--box);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 40px rgb(40 66 53 / 18%)}

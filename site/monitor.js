@@ -99,7 +99,7 @@ async function detail(code){
     card.append(ui('h3','收益与回撤'),t,ui('p','按份额原币种净值计算，分红折算按披露增长率衔接。历史表现不代表未来。'));
   }catch(e){card.append(ui('p',e.message,'changed'),action('重新加载',route));if(!latest.querySelector('b'))latest.textContent='净值暂不可用'}
 }
-async function watch(token){
+function watch(token){
   const codes=watchCodes(),selected=new Set();
   const submit=action('等权生成篮子并回测',()=>{
     if(!selected.size||selectionHint(selected.size)){update();return}
@@ -149,20 +149,33 @@ async function watch(token){
     });
   }
   async function worker(){while(token===version&&queue.length)await queue.shift()()}
-  await Promise.all([worker(),worker(),worker()]);
+  Promise.all([worker(),worker(),worker()]).catch(e=>{
+    el('message').textContent='自选行情加载失败，其他自选仍可使用。'+e.message;
+  });
 }
 function route(){
   chartObserver?.disconnect();chartObserver=null;
   const key=location.hash.slice(1)||document.body.dataset.home;
   version++;view.replaceChildren();el('message').textContent='';el('finder').hidden=key!=='search';
   for(const a of document.querySelectorAll('nav a'))a.classList.toggle('active',a.hash==='#'+key);
+  try{
   if(key==='watch')watch(version);
   else if(key==='limits')limits();
   else if(key.startsWith('fund/'))detail(key.slice(5));
   else search();
+  }catch(e){
+    el('message').textContent='页面加载失败，请刷新重试。'+e.message;
+    view.append(ui('p','自选可通过上方导航重新打开。'));
+  }
   window.scrollTo(0,0);
 }
 async function init(){
+  // 先显示自选入口，即使行情请求失败也能看到页面状态。
+  window.addEventListener('hashchange',()=>{if(data&&byCode&&tracked)route()});
+  if(location.hash==='#watch'){
+    el('finder').hidden=true;
+    view.replaceChildren(ui('h1','我的自选'),ui('p','正在加载自选所需的基金目录…'));
+  }
   const r=await fetch(marketPath(),{cache:'no-cache'});
   if(!r.ok)throw Error('行情快照读取失败，请稍后刷新');
   data=await r.json();
@@ -175,8 +188,12 @@ async function init(){
   el('stamp').textContent='目录更新 '+data.generated.slice(0,10);
   for(const kind of [...new Set(data.funds.map(f=>f.type).filter(Boolean))].sort())el('kind').add(new Option(kind,kind));
   el('query').oninput=el('kind').onchange=search;
-  window.addEventListener('hashchange',route);
-  window.addEventListener('pageshow',e=>{if(e.persisted)route()});
+
+  window.addEventListener('pageshow',e=>{if(e.persisted&&byCode)route()});
   route();
 }
-init().catch(e=>{el('stamp').textContent='加载失败';el('message').textContent=e.message});
+init().catch(e=>{
+  el('stamp').textContent='加载失败';el('message').textContent=e.message;
+  view.replaceChildren(ui('p','基金目录加载失败，请刷新重试。'));
+  const retry=ui('button','重新加载');retry.onclick=()=>location.reload();view.append(retry);
+});

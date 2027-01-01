@@ -173,6 +173,8 @@ function parseBasketText(text){
   const prefix=text.slice(0,codes[0].index).trim().split(/\r?\n/)[0].trim();
   return {name:prefix.replace(/[，,；;]+$/,'').slice(0,36),rows};
 }
+// 权重展示最多一位小数，计算与导出保留原始精度。
+function weightLabel(w){return Number(w.toFixed(1))+'%'}
 function basketText(name,b){
   return name+'\n'+Object.entries(b).map(([c,w])=>c+' '+Number(w.toFixed(8))+'%').join('\n');
 }
@@ -180,9 +182,18 @@ function transferDialog(title,build){
   const d=document.createElement('dialog');d.className='transferDialog';
   const h=document.createElement('h2');h.textContent=title;
   const body=document.createElement('div');d.append(h,body);document.body.append(d);
-  const close=()=>d.close();
-  build(body,close);
-  d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
+  const close=()=>{if(typeof d.close==='function')d.close();else d.remove()};
+  try{
+    build(body,close);
+    d.addEventListener('close',()=>d.remove(),{once:true});
+    if(typeof d.showModal==='function')d.showModal();
+    else {d.setAttribute('open','');d.classList.add('dialogFallback')}
+  }catch(e){
+    d.remove();
+    const msg=document.getElementById('notice')||document.getElementById('message');
+    if(msg)msg.textContent='打开导入窗口失败，请刷新网页。'+e.message;
+    else throw e;
+  }
 }
 function transferButton(label,fn){
   const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b;
@@ -217,9 +228,9 @@ function importBasketDialog(apply){
       const name=document.createElement('input');name.value=parsed.name||'导入篮子';name.setAttribute('aria-label','篮子名称');
       name.oninput=()=>parsed.name=name.value.trim().slice(0,36);
       preview.append(name);
-      for(const r of parsed.rows){const line=document.createElement('p');line.textContent=r.code+' · '+r.weight.toFixed(6)+'%';preview.append(line)}
+      for(const r of parsed.rows){const line=document.createElement('p');line.textContent=r.code+' · '+weightLabel(r.weight);preview.append(line)}
       const total=parsed.rows.reduce((s,r)=>s+r.weight,0),ok=Math.abs(total-100)<1e-8;
-      msg.textContent='共 '+parsed.rows.length+' 只，合计 '+Number(total.toFixed(8))+'%'+(ok?'':'，请归一化后确认。');
+      msg.textContent='共 '+parsed.rows.length+' 只，合计 '+weightLabel(total)+(ok?'':'，请归一化后确认。');
       confirm.disabled=!ok;normalize.disabled=ok;
     }
     input.oninput=()=>{parsed=null;preview.replaceChildren();confirm.disabled=true;normalize.disabled=true;msg.textContent='请重新预览。'};
