@@ -70,15 +70,19 @@ def purchase():
         preview(raw)
         import pandas as pd
         frame = pd.DataFrame(purchase_rows(raw))
-    # 有些响应即使请求 50000 行也只返回 30000 行，按代码升序续读。
+    # 第二页可能重复首页，按公开表的代码倒序补充，重复记录以 AkShare 为准。
     if len(frame) == 30000:
         import pandas as pd
         from .response import fetch_purchase_response, purchase_rows
-        more = purchase_rows(fetch_purchase_response(2, 30000), allow_empty=True)
+        try:
+            more = purchase_rows(fetch_purchase_response(descending=True), allow_empty=True)
+        except Exception as exc:
+            print("申购补充失败，未返回的基金标为未知", exc, flush=True)
+            return frame
         extra = pd.DataFrame(more)
         before = len(frame)
         frame = pd.concat([frame, extra], ignore_index=True).drop_duplicates("基金代码")
-        print("申购第二页返回", len(more), "新增", len(frame)-before, flush=True)
+        print("申购倒序返回", len(more), "新增", len(frame)-before, flush=True)
     return frame
 
 

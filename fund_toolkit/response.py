@@ -92,12 +92,12 @@ def purchase_rows(text, allow_empty=False):
     return rows
 
 
-def fetch_purchase_response(page=1, size=50000):
+def fetch_purchase_response(descending=False):
     """读取东方财富公开申购接口，失败时保留正常的网络错误。"""
     import urllib.request
     import urllib.parse
     query = urllib.parse.urlencode(
-        {"t":"8","page":f"{page},{size}","js":"reData","sort":"fcode,asc"})
+        {"t":"8","page":"1,50000","js":"reData","sort":"fcode,desc" if descending else "fcode,asc"})
     request = urllib.request.Request(
         "https://fund.eastmoney.com/Data/Fund_JJJZ_Data.aspx?" + query,
         headers={"User-Agent":"Mozilla/5.0","Referer":"https://fund.eastmoney.com/"})

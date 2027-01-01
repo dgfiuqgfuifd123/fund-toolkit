@@ -18,6 +18,7 @@ function link(code){
 }
 function status(code){
   const old=tracked.get(code);
+  if(data.subscriptions&&!data.subscriptions[code])return '本期未返回申购状态及日限额';
   const [raw,limit]=data.subscriptions?.[code]||[old?.raw_status||old?.status,old?.daily_limit];
   const amount=limit==null?'未披露':Number(limit).toLocaleString('zh-CN')+' 元'+(limit>=1e10?'（源站大额标记）':'');
   return (raw||'暂无申购数据')+' · 日限额 '+amount;
