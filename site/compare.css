@@ -16,7 +16,8 @@ button,.btn{cursor:pointer;white-space:nowrap}button:hover,.btn:hover{border-col
 input,select{background:var(--bg)}input{width:100%}#kind{max-width:38%}#saved,.go{width:100%;margin-top:10px}
 .go{background:var(--mint);color:#062821;font-weight:700;font-size:17px;padding:12px}
 p,small,aside>label,pre{color:var(--pale);font-size:14px;font-weight:400}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
-#presets{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:14px 0}#presets button:last-child{grid-column:span 2;color:var(--mint)}
+#templateBox{margin:14px 0;color:var(--pale)}summary{cursor:pointer}
+#presets{display:grid;gap:6px;margin:10px 0}.templateRow{display:flex;gap:6px}.templateRow button:first-child{flex:1;white-space:normal}
 #hits{max-height:250px;overflow:auto}#hits button{white-space:normal;text-align:left;width:100%;margin-top:4px}
 .member{border-bottom:1px solid var(--line);padding:12px 0;font-size:14px}
 .member>span{flex:1;overflow-wrap:anywhere}.member input{width:80px;text-align:right;padding:8px 4px}
