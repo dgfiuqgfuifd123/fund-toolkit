@@ -27,19 +27,27 @@ def refresh_scale(db):
         try:
             frame = source.scale(kind)
             rows = []
+            skipped = 0
             for _, r in frame.iterrows():
+                try:
+                    symbol = source.code(r["基金代码"])
+                except ValueError:
+                    skipped += 1
+                    continue
                 def optional_day(v):
                     try:
                         return source.day(v)
                     except ValueError:
                         return None
                 rows.append((optional_day(r["成立日期"]), source.number(r["最近总份额"]),
-                             "份", optional_day(r["更新日期"]), source.code(r["基金代码"])))
+                             "份", optional_day(r["更新日期"]), symbol))
             with db:
                 db.executemany("""UPDATE funds SET inception=COALESCE(?,inception),
                 size=COALESCE(?,size),size_unit=CASE WHEN ? IS NULL THEN size_unit ELSE '份' END,
                 size_date=COALESCE(?,size_date) WHERE code=?""",
                                [(a,b,b,d,e) for a,b,c,d,e in rows])
+            if skipped:
+                print(kind, "跳过非六位基金代码记录", skipped, flush=True)
             results[kind] = len(rows)
         except Exception as exc:
             error(db, "规模 " + kind, exc)
