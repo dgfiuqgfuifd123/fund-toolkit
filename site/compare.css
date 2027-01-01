@@ -19,6 +19,21 @@ p,small,aside>label,pre{color:var(--pale);font-size:14px;font-weight:400}pre{whi
 #templateBox{margin:14px 0;color:var(--pale)}summary{cursor:pointer}
 #presets{display:grid;gap:6px;margin:10px 0}.templateRow{display:flex;gap:6px}.templateRow button:first-child{flex:1;white-space:normal}
 #savedButtons{display:grid;gap:6px;margin:8px 0}.templateRow button:first-child{min-width:0;overflow-wrap:anywhere}
+.templateRow{align-items:center}.templateRow button:first-of-type{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.templateRow .pick{display:flex;align-items:center;flex:0 0 auto}
+.pick input{width:20px;height:20px;accent-color:var(--mint)}
+#compareSelected{width:100%;margin:8px 0;font-size:15px}
+#compareSelected:disabled{opacity:.55;cursor:default}
+.plotLegend{display:flex;gap:8px 16px;flex-wrap:wrap;margin:8px 0}
+.plotLegend span{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere;font-size:15px}
+.plotLegend i{width:12px;height:12px;clip-path:none;border-radius:3px}
+#comboCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:8px}
+.periodTable{width:100%;white-space:normal;text-align:right;margin:8px 0;font-size:15px}
+.periodTable td,.periodTable th{padding:6px 4px;position:static;background:transparent}
+.periodTable th{color:var(--pale);background:#192a39}
+.periodTable td small{display:block;font-size:12px;overflow-wrap:anywhere}
+.periodTable td:first-child,.periodTable th:first-child{text-align:left}
+.fairCard>p{margin:6px 0}
 #hits{max-height:250px;overflow:auto}#hits button{white-space:normal;text-align:left;width:100%;margin-top:4px}
 .member{border-bottom:1px solid var(--line);padding:12px 0;font-size:14px}
 .member>span{flex:1;overflow-wrap:anywhere}.member input{width:80px;text-align:right;padding:8px 4px}
