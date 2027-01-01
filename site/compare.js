@@ -106,6 +106,30 @@ const header=['标的','年化','最大回撤','回撤峰值日','回撤谷值�
 function summary(name,m){
   return m?[name,pct(m.annual),pct(m.dd),m.ddStart,m.ddEnd,pct(m.vol),decimal(m.sharpe),m.worstYear?m.worstYear+' '+pct(m.worst):'',decimal(m.final),pct(m.total),m.start,m.end,m.count]:[name,...Array(header.length-1).fill('')];
 }
+function fairCards(where,rows){
+  // 主视图展示三项指标，完整指标继续写入 CSV。
+  where.append(node('h3','共同窗口 · 同期比较'));
+  csv.push(['共同窗口 · 同期比较'],['区间',...header],...rows,[]);
+  for(const period of [...new Set(rows.map(r=>r[0]))]){
+    const group=node('section');group.className='fairGroup';
+    group.append(node('h4',period));
+    for(const [,name,annual,dd,peak,trough,vol,sharpe,worst,final,total,start,end,count] of rows.filter(r=>r[0]===period)){
+      const card=node('div');card.className='fairCard';card.append(node('strong',name));
+      const main=node('div');main.className='fairMetrics';
+      for(const [label,value] of [['年化收益',annual],['最大回撤',dd],['10万元终值',final]]){
+        const item=node('div');item.append(node('small',label),node('b',value||'—'));main.append(item);
+      }
+      const details=node('details');details.append(node('summary','展开详情'));
+      const extra=node('div');extra.className='fairExtra';
+      for(const [label,value] of [['波动率',vol],['夏普',sharpe],['回撤峰值日',peak],['回撤谷值日',trough],
+          ['最差单年',worst],['累计收益',total],['起始',start],['截止',end],['观测数',count]]){
+        const item=node('div');item.append(node('small',label),node('span',value??'—'));extra.append(item);
+      }
+      details.append(extra);card.append(main,details);group.append(card);
+    }
+    where.append(group);
+  }
+}
 function plot(ds,lines){
   const canvas=$('plot'), ctx=canvas.getContext('2d'),w=canvas.width;
   const colors=['#6de3c0','#91b5ff','#ffca76','#cb9dfa','#f68f99','#4ad2ec','#f6ac72','#a3eb8a','#89a2d0','#dc8ca7','#6fbcb6','#e2905b','#a0c8f4','#fee28c','#b9a6fc','#82dea3'];
@@ -187,7 +211,7 @@ function run(compare=false){
       }
     }
   }
-  table(out,'共同窗口 · 同期比较',['区间',...header],fair);
+  fairCards(out,fair);
   out.append(node('p','不满对应年限留空。回溯起点为周年日或前一共同净值日，向前超过 15 天留空。最差单年只统计有完整年初和年末数据的自然年。'));
   for (const c of codes){
     const f=p.info[c];
