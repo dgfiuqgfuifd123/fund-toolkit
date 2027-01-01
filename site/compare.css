@@ -39,5 +39,13 @@ td,th{padding:10px;border-bottom:1px solid var(--line)}th{background:#192a39;col
 .fairCard summary{font-size:15px;color:var(--mint);width:fit-content}
 .fairExtra{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-top:8px}
 .fairExtra span{font-size:15px;overflow-wrap:anywhere}
+.resultTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:18px 0 12px}
+.resultTabs button{font-size:16px;padding:10px 3px}
+.resultTabs button[aria-selected=true]{background:var(--mint);color:#062821;border-color:var(--mint);font-weight:700}
+.periodLabel{font-size:14px;color:var(--pale);margin-right:6px}
+#period{margin-bottom:8px}
+#reportBox{margin-top:20px;border-top:1px solid var(--line);padding-top:12px}
+.methodSelect{width:100%;margin:8px 0}
+[hidden]{display:none!important}
 @media(max-width:960px){.layout{grid-template-columns:1fr}article,aside{padding:15px}.intro,.pair,header{flex-wrap:wrap}aside .pair{flex-wrap:nowrap}#kpis{grid-template-columns:1fr 1fr}#stamp{font-size:12px}}
-@media print{body,article,#report p,td,th,td:first-child,th:first-child{color:black;background:white;font-size:10pt}header,.intro,aside,#output>:not(#report),#empty{display:none}main,.layout,article,#report{display:block;padding:0;margin:0;border:0}#report p{font-size:11pt}.scroll{overflow:visible}td,th{padding:4px}}
+@media print{body,article,#report p,td,th,td:first-child,th:first-child{color:black;background:white;font-size:10pt}header,.intro,aside,nav,#output>:not(#reportBox),#reportBox>summary,#print,#empty{display:none}main,.layout,article,#report,#reportBox{display:block;padding:0;margin:0;border:0}#report p{font-size:11pt}.scroll{overflow:visible}td,th{padding:4px}}
