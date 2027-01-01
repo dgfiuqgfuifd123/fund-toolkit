@@ -25,6 +25,11 @@ function status(code){
 }
 function changeWatch(code,add){
   const codes=new Set(watchCodes());
+  if(add&&!codes.has(code)&&codes.size>=WATCH_LIMIT){
+    el('message').textContent='自选最多添加 100 只，请先移出一只再加入。';
+    return;
+  }
+  el('message').textContent='';
   if(add)codes.add(code);else codes.delete(code);
   try{localStorage.setItem(watchKey,JSON.stringify([...codes]))}
   catch{throw Error('浏览器未允许保存自选，请检查站点存储权限。')}
@@ -110,26 +115,30 @@ async function detail(code){
 async function watch(token){
   const codes=watchCodes(),selected=new Set();
   const submit=action('等权生成篮子并回测',()=>{
-    if(!selected.size||selected.size>15)throw Error('请选择 1 至 15 只基金');
+    if(!selected.size||selectionHint(selected.size)){update();return}
     sessionStorage.setItem(draftKey,JSON.stringify([...selected]));
     location.href='compare.html#from-watch';
   });
-  submit.disabled=true;
-  const head=ui('div','','pair');
-  head.append(ui('h1','我的自选'),submit);view.append(head,ui('p','仅保存在当前浏览器。勾选最多 15 只，可在回测页修改权重并命名保存。'));
+  const head=ui('div','','watchHead'),bar=ui('div','','pair'),counts=ui('p'),hint=ui('p','','changed');
+  hint.setAttribute('role','status');
+  function update(){
+    hint.textContent=selectionHint(selected.size);
+    submit.disabled=!selected.size||!!hint.textContent;
+    counts.textContent='自选 '+watchCodes().length+' / '+WATCH_LIMIT+' 只 · 已选 '+selected.size+' 只 · 仅本机保存';
+  }
+  bar.append(ui('h1','我的自选'),submit);head.append(bar,counts,hint);view.append(head);update();
   if(!codes.length){const a=ui('a','搜索基金并加入自选 →');a.href='#search';view.append(a);return}
   const queue=[];
   for(const code of codes){
     const row=ui('article'),title=ui('div','','watchRow'),check=ui('input'),detail=link(code);
     check.type='checkbox';check.setAttribute('aria-label','选择 '+code);
     check.onchange=()=>{
-      if(check.checked&&selected.size>=15){check.checked=false;el('message').textContent='最多 15 只';return}
       if(check.checked)selected.add(code);else selected.delete(code);
-      submit.disabled=!selected.size;el('message').textContent='';
+      update();
     };
     detail.append(ui('small',code));
     title.append(check,detail,action('删除',()=>{
-      changeWatch(code,false);selected.delete(code);submit.disabled=!selected.size;row.remove();
+      changeWatch(code,false);selected.delete(code);update();row.remove();
       if(!watchCodes().length)route();
     }));
     const price=ui('p','净值读取中…');

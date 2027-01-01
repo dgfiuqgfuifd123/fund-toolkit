@@ -103,3 +103,33 @@ button:disabled{opacity:.55;cursor:default}
 @media screen and (max-width:960px){
  .layout:has(#output:not([hidden])) article{grid-row:1}
 }
+
+/* 自选与回测分开计数，长列表滚动时保留当前勾选提示。 */
+.watchHead{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line)}
+.watchHead .pair{gap:6px}.watchHead p{margin-top:5px}
+.watchRow input{scroll-margin-top:145px}
+#pickHint{margin-bottom:9px}
+/* 持仓分析沿用曲线图例配色，涨跌同时用符号与颜色表达。 */
+#holdings{margin-top:26px}
+#holdings h3{margin:0;font-size:20px}
+#holdPeriods{display:flex;gap:4px;padding:4px;background:var(--bg);border-radius:10px}
+#holdPeriods button{padding:7px 12px;background:transparent;color:var(--pale);border-color:transparent}
+#holdPeriods button[aria-pressed=true]{background:#21413f;color:var(--mint);font-weight:700}
+#holdBasis{margin:8px 0 12px}
+.holdGroup{border:1px solid var(--line);border-radius:12px;margin:12px 0;overflow:hidden}
+.holdGroup h4{margin:0;padding:13px 14px 7px;overflow-wrap:anywhere;font-size:17px}
+.holdRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(78px,14%) minmax(116px,22%);align-items:center;gap:10px;padding:13px 14px;color:inherit;border-top:1px solid var(--line)}
+.holdRow span{min-width:0;overflow-wrap:anywhere}
+.holdRow span+span{text-align:right}
+.holdRow b{font-weight:550;line-height:1.4;display:block}
+.holdRow small{display:block;margin-top:3px;font-size:13px}
+.holdHeading{border:0;color:var(--pale);background:#11212f;font-size:14px;padding-block:9px}
+a.holdRow:hover,a.holdRow:focus-visible{background:#192e3e;outline-offset:-2px}
+.holdReturn{font-weight:650}
+.holdReturn.gain{color:#ff8188}.holdReturn.loss{color:#51d8a0}
+@media(max-width:590px){
+ #holdPeriods{width:100%}#holdPeriods button{flex:1;padding:8px 0}
+ .holdRow{grid-template-columns:minmax(0,1fr) 23% 31%;gap:5px;padding:11px 8px;font-size:14px}
+ .holdRow small,.holdHeading{font-size:12px}.holdReturn small{font-size:11px}
+ .holdRow b{font-size:15px}.watchHead h1{font-size:21px}
+}

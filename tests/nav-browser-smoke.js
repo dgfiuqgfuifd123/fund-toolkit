@@ -69,11 +69,69 @@ const server=http.createServer((req,res)=>{
     assert.equal(await page.locator('.coverage').count(),21);
     assert.equal(await page.locator('#plotLegend > span').count(),3);
     assert.match(await page.locator('#conclusion').innerText(),/年化最高.*回撤最小.*夏普最高/);
-    const heights=await page.evaluate(()=>['plot','conclusion','comboCards'].map(id=>document.getElementById(id).getBoundingClientRect().top));
-    assert.ok(heights[0]<heights[1]&&heights[1]<heights[2]);
+    const heights=await page.evaluate(()=>['plot','conclusion','holdings','comboCards'].map(id=>document.getElementById(id).getBoundingClientRect().top));
+    assert.ok(heights[0]<heights[1]&&heights[1]<heights[2]&&heights[2]<heights[3]);
     console.log(await page.locator('#range').innerText(),await page.locator('#conclusion').innerText());
     console.log(await page.locator('.fairCard').last().innerText());
     await check();
+    const groups=page.locator('.holdGroup');
+    assert.deepEqual(await groups.locator('h4').allTextContents(),['测试2','B 四类等权','C 目标配置']);
+    assert.equal(await groups.nth(0).locator('a.holdRow').count(),2);
+    assert.equal(await groups.nth(1).locator('a.holdRow').count(),4);
+    assert.equal(await groups.nth(2).locator('a.holdRow').count(),11);
+    const fund=groups.first().locator('[data-code="006373"]');
+    assert.match(await fund.innerText(),/50%/);
+    assert.equal(await button('近3年').getAttribute('aria-pressed'),'true');
+    console.log('持仓分析默认近3年',await fund.innerText());
+    const young=groups.last().locator('[data-code="020712"] .holdReturn');
+    const end=(await page.locator('#range').innerText()).split(' 至 ')[1].slice(0,10);
+    const inception=market.funds.find(f=>f.code==='020712').inception;
+    if(inception && inception>end.replace(/^([0-9]{4})/,y=>String(+y-3))){
+      assert.match(await young.innerText(),/—.*成立/s);
+    }
+    for(const y of [1,2,3,5]){
+      await button('近'+y+'年').click();
+      for(const heading of await groups.locator('.holdHeading').allTextContents())assert.ok(heading.includes('近'+y+'年收益率'));
+      await check();
+    }
+    await fund.click();
+    await page.waitForURL('**/monitor.html#fund/006373');
+    await page.locator('.latest b').waitFor();
+    console.log('持仓分组、区间切换及基金详情跳转通过');
+    // 仅在临时浏览器内构造容量边界，不为测试批量请求外部行情。
+    await page.route('https://fund.eastmoney.com/**',route=>route.abort());
+    await page.evaluate(()=>{
+      const list=data.funds.map(f=>f.code).filter(c=>c!=='006373'&&c!=='000216').slice(0,99);
+      localStorage.setItem(watchKey,JSON.stringify(list));route();
+    });
+    await button('加入自选').click();
+    assert.equal(await page.evaluate(()=>watchCodes().length),100);
+    await page.goto(url+'/monitor.html#fund/000216');
+    await button('加入自选').click();
+    assert.match(await page.locator('#message').innerText(),/最多添加 100 只/);
+    assert.equal(await page.evaluate(()=>watchCodes().length),100);
+    await page.getByRole('link',{name:'自选',exact:true}).click();
+    await page.locator('.watchHead').waitFor();
+    assert.equal(await page.locator('.watchRow').count(),100);
+    const pick=async selector=>page.locator(selector).evaluateAll(nodes=>nodes.slice(0,16).forEach(n=>n.click()));
+    await pick('.watchRow input');
+    assert.equal(await page.locator('.watchRow input:checked').count(),16);
+    assert.match(await page.locator('.watchHead').innerText(),/最多选 15 只/);
+    assert.ok(await button('等权生成篮子并回测').isDisabled());
+    await page.locator('.watchRow input').first().evaluate(n=>n.click());
+    assert.ok(await button('等权生成篮子并回测').isEnabled());
+    await page.goto(url+'/compare.html');
+    await page.locator('#presets .templateRow').first().waitFor();
+    await page.locator('#watchPicker summary').click();
+    await page.locator('#watchOptions input').first().waitFor();
+    await pick('#watchOptions input');
+    assert.match(await page.locator('#pickHint').innerText(),/最多选 15 只/);
+    assert.equal(await page.locator('#watchOptions input:checked').count(),16);
+    assert.ok(await button('加入篮子').isDisabled());
+    await page.locator('#watchOptions input').first().evaluate(n=>n.click());
+    await button('加入篮子').click();
+    assert.equal(await page.locator('#members input').count(),15);
+    console.log('自选100只、第101只提示、勾选16只不截断、取消至15只后加入均通过');
     await page.goto(url+'/monitor.html');
     await page.getByRole('heading',{name:'申购限额监控'}).waitFor();
     assert.doesNotMatch(await page.locator('body').innerText(),/溢价/);

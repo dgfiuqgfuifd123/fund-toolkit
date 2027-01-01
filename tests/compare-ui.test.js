@@ -21,3 +21,14 @@ assert.equal(E.fundPeriod(E.prepare(d,[young]),young,3),null);
 assert.equal(E.portfolioPeriod(p,weights,1).coverage,100);
 assert.equal(E.portfolioPeriod(p,{[old]:100},3).m.start,'2023-01-01');
 console.log('覆盖率、权重归一化、单只留空、回撤和期限边界通过');
+
+// 同一组合的老基金仍可看三年累计收益，年轻基金须留空。
+assert.equal(E.holdingReturn(p,other,3),1);
+assert.equal(E.holdingReturn(p,young,3),null);
+assert.equal(E.holdingReturn(p,young,1),0);
+assert.equal(E.holdingReturn(p,old,5),0);
+const q=E.prepare({funds:d.funds,nav:{...d.nav,[other]:[...d.nav[other],['2026-01-02',3]]}},[other,young]);
+assert.equal(E.holdingReturn(q,other,3),1);
+assert.equal(E.holdingReturn(q,other,2),1);
+assert.equal(E.basketLimit,15);
+console.log('持仓累计收益、共同截止日和历史不足测试通过');

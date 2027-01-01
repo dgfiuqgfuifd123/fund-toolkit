@@ -207,6 +207,56 @@ function renderComparison(periods,base,ds){
   $('conclusion').textContent=conclusion(base);
   plot(ds,base.map(([n,m])=>[n,m.values]));
 }
+// 仅展示回测篮子中的目标权重和基金累计收益，不读取个人持仓金额。
+function renderHoldings(p,sets){
+  const tabs=$('holdPeriods'),groups=$('holdGroups');
+  tabs.replaceChildren();groups.replaceChildren();
+  $('holdBasis').textContent='原始配置比例 · 累计收益截至 '+p.common.at(-1)+' · 点击基金查看详情';
+  const entries=[];
+  Object.entries(sets).forEach(([name,b],i)=>{
+    const group=node('section'),title=node('h4',name),head=node('div');
+    group.className='holdGroup';title.style.color=plotColors[i];head.className='holdRow holdHeading';
+    const column=node('span');
+    head.append(node('span','基金名称 / 代码 / 类型'),node('span','占比'),column);
+    group.append(title,head);
+    for(const [code,weight] of Object.entries(b)){
+      const f=p.info[code],row=node('a'),identity=node('span'),result=node('span');
+      row.href=($('embedded')?'https://dgfiuqgfuifd123.github.io/fund-toolkit/':'monitor.html')+'#fund/'+code;
+      row.className='holdRow';row.dataset.code=code;
+      identity.append(node('b',f.name),node('small',code+' · '+(f.type||'类型未披露')));
+      const ratio=node('span',Number(weight.toFixed(4))+'%');
+      result.className='holdReturn';row.append(identity,ratio,result);group.append(row);
+      entries.push({code,result,column});
+    }
+    groups.append(group);
+  });
+  function show(years){
+    for(const button of tabs.children)button.setAttribute('aria-pressed',String(+button.value===years));
+    const values=new Map();
+    for(const {code,result,column} of entries){
+      column.textContent='近'+years+'年收益率';
+      if(!values.has(code))values.set(code,Engine.holdingReturn(p,code,years));
+      const value=values.get(code),inception=p.info[code].inception;
+      result.className='holdReturn'+(value>0?' gain':value<0?' loss':'');
+      result.textContent=value==null?'—':(value>0?'+':'')+pct(value);
+      if(value==null)result.append(node('small',inception?'成立于 '+inception:'成立日未核实，首条净值 '+p.dates[code][0]));
+    }
+  }
+  for(const y of [1,2,3,5]){
+    const button=node('button','近'+y+'年');button.value=y;
+    button.onclick=()=>show(y);tabs.append(button);
+  }
+  show(3);
+}
+function updatePicker(){
+  const count=$('watchOptions').querySelectorAll('input:checked').length;
+  const existing=Object.keys(basket).length;
+  const hint=selectionHint(existing+count);
+  $('pickHint').textContent='篮子已有 '+existing+' 只，已勾选 '+count+' 只。'+hint;
+  $('pickHint').className=hint?'changed':'';
+  $('addWatch').disabled=!count||!!hint;
+}
+$('watchOptions').onchange=updatePicker;
 function watchPicker(){
   const box=$('watchOptions');box.replaceChildren();
   for(const code of watchCodes()){
@@ -215,13 +265,14 @@ function watchPicker(){
     label.append(input,node('span',code+' '+(funds.get(code)?.name||'目录未收录')));box.append(label);
   }
   if(!box.children.length)box.append(node('p','暂无自选，请先在基金详情中加入。'));
+  updatePicker();
 }
 $('watchPicker').ontoggle=()=>{if($('watchPicker').open)watchPicker()};
 $('addWatch').onclick=()=>guard(()=>{
   const codes=Array.from($('watchOptions').querySelectorAll('input:checked'),el=>el.value);
-  if(!codes.length)throw Error('请先勾选自选基金');
+  if(!codes.length)return;
   const next=[...new Set([...Object.keys(basket),...codes])];
-  if(next.length>15)throw Error('每个篮子最多 15 只');
+  if(selectionHint(next.length)){updatePicker();return}
   const empty=!Object.keys(basket).length;
   markEdited();
   for(const c of codes)if(!Object.hasOwn(basket,c))basket[c]=empty?100/next.length:0;
@@ -339,6 +390,7 @@ async function run(compare=false,preview=null){
   csv.push([],['日期',...lines.map(([n])=>n+' 净值')]);
   ds.forEach((d,i)=>csv.push([d,...lines.map(([,v])=>(v[i]/1e5).toFixed(8))]));
   renderComparison(periods,base,ds);
+  renderHoldings(p,sets);
   $('reportBox').open=false;
   $('output').hidden=false;$('empty').hidden=true;
   if(!preview)$('output').scrollIntoView({block:'start'});
@@ -399,6 +451,7 @@ async function start(){
     history.replaceState(null,'',location.pathname);
     const codes=JSON.parse(sessionStorage.getItem(draftKey)||'[]');
     sessionStorage.removeItem(draftKey);
+    if(selectionHint(codes.length)){$('notice').textContent=selectionHint(codes.length);return}
     if(codes.length){
       load(Object.fromEntries(codes.map(c=>[c,100/codes.length])),'自选等权');
       guard(()=>run());

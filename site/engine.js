@@ -10,9 +10,10 @@ const Engine = (() => {
     date.setUTCDate(Math.min(n,last.getUTCDate()));
     return date.toISOString().slice(0,10);
   };
+  const basketLimit=15;
   function weights(b) {
     const codes=Object.keys(b), w=Object.values(b);
-    if (!codes.length || codes.length>15 || codes.some(c=>!/^\d{6}$/.test(c))) throw Error('请选择 1 至 15 只不同基金');
+    if (!codes.length || codes.length>basketLimit || codes.some(c=>!/^\d{6}$/.test(c))) throw Error('请选择 1 至 15 只不同基金');
     if (w.some(x=>!Number.isFinite(x)||x<=0) || Math.abs(w.reduce((a,x)=>a+x,0)-100)>1e-8)
       throw Error('每项权重须大于零，合计须为 100%');
     return codes;
@@ -134,6 +135,15 @@ const Engine = (() => {
     const ds=windowDates(p.common,years);
     return ds.length>=2?metrics(ds,single(p,c,ds)):null;
   }
-  return {weights,prepare,windowDates,metrics,single,simulate,etf,shift,horizons,portfolioPeriod,fundPeriod};
+  // 锚定组合最后共同净值日。各成分独立回溯，避免年轻基金缩短老基金的历史。
+  function holdingReturn(p,code,years){
+    const end=p.common.at(-1), inception=p.info[code].inception;
+    const dates=p.dates[code].filter(d=>d<=end&&(!inception||d>=inception));
+    const ds=dates.length>1?windowDates(dates,years):[];
+    if(ds.length<2)return null;
+    const nav=p.idx[code];
+    return nav.get(end)/nav.get(ds[0])-1;
+  }
+  return {basketLimit,holdingReturn,weights,prepare,windowDates,metrics,single,simulate,etf,shift,horizons,portfolioPeriod,fundPeriod};
 })();
 if(typeof module!=='undefined') module.exports=Engine;

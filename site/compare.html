@@ -24,7 +24,7 @@
 <button id="compareSelected" class="go" disabled>同窗口比较（0 / 5）</button>
 <p>勾选 2 至 5 个篮子或模板，按共同净值日比较。</p>
 <details id="watchPicker"><summary>从自选加入</summary>
-<div id="watchOptions"></div><button id="addWatch">加入篮子</button></details>
+<div id="watchOptions"></div><p id="pickHint" role="status"></p><button id="addWatch">加入篮子</button></details>
 <label for="q">全市场搜索</label>
 <div class="pair"><input id="q" type="search" placeholder="代码或基金名称" autocomplete="off"><select id="kind" aria-label="基金类型"><option value="">全部类型</option></select></div>
 <div id="hits"></div><div id="members"></div>
@@ -40,6 +40,11 @@
 <div id="plotLegend" class="plotLegend" aria-label="曲线图例"></div>
 <canvas id="plot" width="1500" height="800" aria-label="组合累计净值曲线"></canvas>
 <section class="verdict"><small>全共同区间 · 历史结论</small><p id="conclusion"></p></section>
+<section id="holdings" aria-labelledby="holdTitle">
+<div class="pair"><h3 id="holdTitle">持仓分析</h3>
+<div id="holdPeriods" role="group" aria-label="成分累计收益区间"></div></div>
+<p id="holdBasis"></p><div id="holdGroups"></div>
+</section>
 <h3>分区间表现</h3>
 <p>各年限按历史足够的成分重新分配权重，覆盖率按原组合计算。低于 50% 时代表性不足。</p>
 <div id="comboCards"></div>

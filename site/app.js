@@ -1,6 +1,10 @@
 // 详情、自选和回测共用的公开行情、浏览器缓存与自选代码。
 'use strict';
 const watchKey='fund-toolkit.watch.v1', draftKey='fund-toolkit.draft.v1';
+const WATCH_LIMIT=100;
+function selectionHint(count){
+  return count>Engine.basketLimit?'回测最多选 '+Engine.basketLimit+' 只，请取消 '+(count-Engine.basketLimit)+' 只。':'';
+}
 function watchCodes(){
   try{
     const list=JSON.parse(localStorage.getItem(watchKey)||'[]');
