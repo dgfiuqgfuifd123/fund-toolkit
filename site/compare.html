@@ -15,12 +15,17 @@
 <div class="layout">
 <aside>
 <h2>对比篮子 <small id="count"></small></h2>
+<details id="templateBox">
+<summary>预置模板（可隐藏）</summary>
 <div id="presets"></div>
+<button id="restoreTemplates" hidden>恢复隐藏的模板</button>
+</details>
 <label for="q">全市场搜索</label>
 <div class="pair"><input id="q" type="search" placeholder="代码或基金名称" autocomplete="off"><select id="kind" aria-label="基金类型"><option value="">全部类型</option></select></div>
 <div id="hits"></div><div id="members"></div>
 <div class="pair"><span id="sum"></span><button id="equal">一键等权</button></div>
 <div class="pair"><input id="name" placeholder="输入篮子名称" aria-label="篮子名称" maxlength="36"><button id="save">保存</button></div>
+<label for="saved">浏览器内保存的篮子</label>
 <select id="saved" aria-label="加载已保存的篮子"></select>
 <button class="go" id="run">开始回测</button>
 <p id="notice" role="status"></p><pre id="command"></pre>
