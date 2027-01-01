@@ -32,4 +32,21 @@ get('tab-methods').onclick();
 assert.equal(get('panel-methods').hidden,false);
 get('period').value='5';get('period').onchange();
 assert.equal(get('plot').hidden,true);
-console.log('标签切换、卡片数量和不足年限测试通过');
+vm.runInContext(`
+  presets={'B 四类等权':{'000001':100},'C 目标配置':{'000002':100}};
+  saved={'测试2':{'000001':50,'000002':50}};
+  for(const [type,name] of [['saved','测试2'],['template','B 四类等权'],['template','C 目标配置']]){
+    const input=pickBox(type,name).children[0];input.checked=true;input.onchange();
+  }
+  $('period').value='0';run(true);
+`,context);
+assert.equal(get('comboCards').children.length,3);
+assert.equal(get('plotLegend').children.length,3);
+const table=get('comboCards').children[0].children[1];
+assert.equal(table.children.length,6);
+assert.equal(table.children[5].children[1].textContent,'');
+vm.runInContext(`
+  for(let i=0;i<3;i++){const input=pickBox('saved','额外'+i).children[0];input.checked=true;input.onchange();}
+`,context);
+assert.equal(vm.runInContext('selected.size',context),5);
+console.log('标签、勾选上限、共同区间及年限留空测试通过');
