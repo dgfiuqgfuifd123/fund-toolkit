@@ -25,5 +25,17 @@ const server=http.createServer((req,res)=>{
       assert.ok(result.count>2&&result.last[1]>0);
       console.log(code,JSON.stringify(result));
     }
+    const result=await page.evaluate(async()=>{
+      const codes=['006373','000216'];
+      data={funds:codes.map(code=>({code,name:code,type:''})),nav:{},generated:'测试'};
+      presets={};setup();
+      load({'006373':50,'000216':50},'等权验证');
+      await run();
+      return {visible:!document.getElementById('output').hidden,
+        cards:document.getElementById('comboCards').children.length,
+        funds:document.getElementById('fundCards').children.length};
+    });
+    assert.deepEqual(result,{visible:true,cards:1,funds:2});
+    console.log('006373 + 000216 各 50% 页面回测通过');
   }finally{await browser.close();server.close()}
 })().catch(err=>{console.error(err);server.close();process.exitCode=1});
