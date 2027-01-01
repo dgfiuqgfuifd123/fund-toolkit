@@ -30,5 +30,14 @@ canvas{display:block;width:100%;background:#0c1722;border-radius:9px}
 .scroll{overflow:auto;margin-bottom:9px}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px;text-align:right}
 td,th{padding:10px;border-bottom:1px solid var(--line)}th{background:#192a39;color:var(--pale);font-weight:500}td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:var(--box)}
 #report{margin:24px 0 12px;border-top:1px solid var(--line)}#report p{margin:9px 0;font-size:15px}
+.fairGroup{margin:14px 0 22px}.fairGroup h4{font-size:18px;margin:0 0 8px;color:var(--mint)}
+.fairCard{border:1px solid var(--line);border-radius:10px;padding:12px;margin:7px 0;min-width:0}
+.fairCard strong{font-size:16px;overflow-wrap:anywhere;color:#eaf2fa}
+.fairMetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.fairMetrics small,.fairExtra small{display:block;font-size:14px}
+.fairMetrics b{font-size:clamp(16px,2vw,22px);overflow-wrap:anywhere}
+.fairCard summary{font-size:15px;color:var(--mint);width:fit-content}
+.fairExtra{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-top:8px}
+.fairExtra span{font-size:15px;overflow-wrap:anywhere}
 @media(max-width:960px){.layout{grid-template-columns:1fr}article,aside{padding:15px}.intro,.pair,header{flex-wrap:wrap}aside .pair{flex-wrap:nowrap}#kpis{grid-template-columns:1fr 1fr}#stamp{font-size:12px}}
 @media print{body,article,#report p,td,th,td:first-child,th:first-child{color:black;background:white;font-size:10pt}header,.intro,aside,#output>:not(#report),#empty{display:none}main,.layout,article,#report{display:block;padding:0;margin:0;border:0}#report p{font-size:11pt}.scroll{overflow:visible}td,th{padding:4px}}
