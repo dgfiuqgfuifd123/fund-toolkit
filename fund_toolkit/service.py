@@ -133,7 +133,7 @@ def monitor_purchase(db, codes):
 
 def monitor_etf(db, codes):
     """保存场内报价，溢价率取折价率的相反数。"""
-    frame = source.etfs()
+    frame = source.selected_etfs(codes)
     records = {source.code(r["代码"]): r for _,r in frame.iterrows()}
     output = []
     for symbol in map(source.code, codes):
