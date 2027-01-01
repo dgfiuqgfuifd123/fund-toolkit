@@ -21,6 +21,8 @@
 <div id="presets"></div>
 <button id="restoreTemplates" hidden>恢复隐藏的模板</button>
 </div>
+<button id="compareSelected" class="go" disabled>同窗口比较（0 / 5）</button>
+<p>勾选 2 至 5 个篮子或模板，按共同净值日比较。</p>
 <label for="q">全市场搜索</label>
 <div class="pair"><input id="q" type="search" placeholder="代码或基金名称" autocomplete="off"><select id="kind" aria-label="基金类型"><option value="">全部类型</option></select></div>
 <div id="hits"></div><div id="members"></div>
@@ -38,11 +40,12 @@
 <button id="tab-funds" role="tab" aria-selected="false" aria-controls="panel-funds">单只基金</button>
 <button id="tab-methods" role="tab" aria-selected="false" aria-controls="panel-methods">投入方式</button>
 </div>
-<label class="periodLabel" for="period">共同区间</label>
-<select id="period"><option value="0">全共同区间</option><option value="1">近 1 年</option><option value="3">近 3 年</option><option value="5">近 5 年</option></select>
+<label class="periodLabel" for="period">曲线 / 投入方式区间</label>
+<select id="period"><option value="0">全共同区间</option><option value="1">近 1 年</option><option value="2">近 2 年</option><option value="3">近 3 年</option><option value="5">近 5 年</option></select>
 <section id="panel-combo" role="tabpanel" aria-labelledby="tab-combo">
 <div id="comboCards"></div>
 <h3>累计净值曲线 <small>起点为 1</small></h3>
+<div id="plotLegend" class="plotLegend" aria-label="曲线图例"></div>
 <canvas id="plot" width="1500" height="800" aria-label="归一化净值对比曲线"></canvas>
 </section>
 <section id="panel-funds" role="tabpanel" aria-labelledby="tab-funds" hidden><div id="fundCards"></div></section>
