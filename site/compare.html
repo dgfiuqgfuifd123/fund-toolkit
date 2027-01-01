@@ -33,12 +33,23 @@
 <article>
 <div id="output" hidden>
 <div class="pair"><h2 id="title"></h2><div><button id="csv">导出 CSV</button> <button id="png">导出 PNG</button></div></div>
-<p id="range"></p><div id="kpis"></div>
+<p id="range"></p>
+<div class="resultTabs" role="tablist" aria-label="回测结果">
+<button id="tab-combo" role="tab" aria-selected="true" aria-controls="panel-combo">组合对比</button>
+<button id="tab-funds" role="tab" aria-selected="false" aria-controls="panel-funds">单只基金</button>
+<button id="tab-methods" role="tab" aria-selected="false" aria-controls="panel-methods">投入方式</button>
+</div>
+<label class="periodLabel" for="period">共同区间</label>
+<select id="period"><option value="0">全共同区间</option><option value="1">近 1 年</option><option value="3">近 3 年</option><option value="5">近 5 年</option></select>
+<section id="panel-combo" role="tabpanel" aria-labelledby="tab-combo">
+<div id="comboCards"></div>
 <h3>累计净值曲线 <small>起点为 1</small></h3>
 <canvas id="plot" width="1500" height="800" aria-label="归一化净值对比曲线"></canvas>
-<div id="metrics"></div>
-<div id="report"></div>
-<button id="print">打印一页结论 / 保存 PDF</button>
+</section>
+<section id="panel-funds" role="tabpanel" aria-labelledby="tab-funds" hidden><div id="fundCards"></div></section>
+<section id="panel-methods" role="tabpanel" aria-labelledby="tab-methods" hidden><div id="methodCards"></div></section>
+<details id="reportBox"><summary>历史结论与计算口径</summary><div id="report"></div>
+<button id="print">打印一页结论 / 保存 PDF</button></details>
 </div>
 <div id="empty">选择基金、设置权重后开始回测。</div>
 </article></div>
