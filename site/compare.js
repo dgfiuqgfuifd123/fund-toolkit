@@ -8,8 +8,42 @@ const decimal=x=>x==null?'':x.toFixed(2);
 const money=x=>x.toLocaleString('zh-CN',{maximumFractionDigits:0});
 const storageKey='fund-toolkit.baskets.v2';
 const hiddenKey='fund-toolkit.hidden-templates.v1';
+const plotColors=['#6de3c0','#91b5ff','#ffca76','#cb9dfa','#f68f99'];
 const sample={'017641':100/3,'161130':100/3,'000216':100/3};
 let data, presets, funds, basket={}, saved={}, hidden=[], csv=[], memoryOnly=false, renderView=()=>{}, methodName='', fundPage=0, runId=0;
+const selected=new Set();
+const pickKey=(type,name)=>JSON.stringify([type,name]);
+const templates=()=>({...presets,'验收 · 三只等权':sample});
+function updateSelection(){
+  $('compareSelected').disabled=selected.size<2;
+  $('compareSelected').textContent='同窗口比较（'+selected.size+' / 5）';
+}
+function pickBox(type,name){
+  const key=pickKey(type,name),label=node('label'),input=node('input');
+  label.className='pick';input.type='checkbox';input.checked=selected.has(key);
+  input.setAttribute('aria-label','勾选比较 '+name);
+  input.onchange=()=>{
+    if(input.checked){
+      if(selected.size>=5){input.checked=false;$('notice').textContent='最多同时比较 5 个组合。';return}
+      selected.add(key);
+    }else selected.delete(key);
+    $('notice').textContent='';updateSelection();
+  };
+  label.append(input);return label;
+}
+function selectedSets(){
+  if(selected.size<2||selected.size>5)throw Error('请勾选 2 至 5 个组合');
+  const entries=[];
+  for(const key of selected){
+    const [type,name]=JSON.parse(key),source=type==='saved'?saved:templates();
+    if(!Object.hasOwn(source,name))throw Error('组合已不存在，请重新选择');
+    let label=name;
+    if(entries.some(([n])=>n===label))label+='（'+(type==='saved'?'自建':'模板')+'）';
+    while(entries.some(([n])=>n===label))label+='·';
+    entries.push([label,source[name]]);
+  }
+  return Object.fromEntries(entries);
+}
 function guard(fn){
   $('notice').textContent=''; $('command').textContent='';
   try{const result=fn();if(result?.catch)result.catch(e=>{$('notice').textContent=e.message})}catch(e){$('notice').textContent=e.message}
@@ -62,11 +96,11 @@ function listSaved(){
   const box=$('savedButtons');box.replaceChildren();
   for(const [name,b] of Object.entries(saved)){
     const row=node('div');row.className='templateRow';
-    row.append(btn(name,()=>{load(b,name);return run()}),btn('删除',()=>{
+    row.append(pickBox('saved',name),btn(name,()=>{load(b,name);return run()}),btn('删除',()=>{
       if(!confirm('删除此浏览器中的篮子「'+name+'」？'))return;
       const next={...saved};delete next[name];
       try{localStorage.setItem(storageKey,JSON.stringify(next))}catch{throw Error('无法更新浏览器存储')}
-      saved=next;listSaved();$('notice').textContent='篮子已删除。';
+      selected.delete(pickKey('saved',name));saved=next;listSaved();updateSelection();$('notice').textContent='篮子已删除。';
     }));
     box.append(row);
   }
@@ -143,16 +177,14 @@ async function ensureNav(codes){
 }
 function renderTemplates(){
   const box=$('presets');box.replaceChildren();
-  for(const [name,set] of Object.entries({...presets,'验收 · 三只等权':sample})){
+  for(const [name,set] of Object.entries(templates())){
     if(hidden.includes(name))continue;
     const row=node('div');row.className='templateRow';
-    row.append(btn(name,()=>{load(set,name);return run()}),btn('隐藏',()=>{
-      hidden.push(name);persistHidden();renderTemplates();
+    row.append(pickBox('template',name),btn(name,()=>{load(set,name);return run()}),btn('隐藏',()=>{
+      selected.delete(pickKey('template',name));hidden.push(name);persistHidden();renderTemplates();updateSelection();
     }));
     box.append(row);
   }
-  if(!hidden.includes('compare'))box.append(btn('同窗口比较 A / B / C',()=>run(true)),
-    btn('隐藏比较入口',()=>{hidden.push('compare');persistHidden();renderTemplates()}));
   $('restoreTemplates').hidden=!hidden.length;
 }
 function persistHidden(){
@@ -165,7 +197,7 @@ function setup(){
   $('kind').replaceChildren(new Option('全部类型',''));
   for (const t of new Set(['QDII',...data.funds.map(f=>f.type).filter(Boolean).sort()])) $('kind').add(new Option(t,t));
   renderTemplates();
-  listSaved();
+  listSaved();updateSelection();
 }
 function table(where,title,head,rows,record=true){
   const box=node('div'), t=node('table');box.className='scroll';
@@ -205,13 +237,30 @@ function fairCards(where,rows){
     where.append(group);
   }
 }
-function metricCard(title,m,extra=[]){
+function periodRows(common,calculate,inception){
+  return [0,1,2,3,5].map(years=>{
+    const ds=Engine.windowDates(common,years);
+    return {label:years?'近 '+years+' 年':'全共同区间',m:ds.length>=2?calculate(ds):null,inception};
+  });
+}
+function metricCard(title,m,extra=[],periods=null){
   const card=node('div');card.className='fairCard';card.append(node('strong',title));
-  const main=node('div');main.className='fairMetrics';
-  for(const [label,value] of [['年化收益',m?pct(m.annual):''],['最大回撤',m?pct(m.dd):''],['10万元终值',m?money(m.final):'']]){
-    const item=node('div');item.append(node('small',label),node('b',value||'—'));main.append(item);
+  if(periods){
+    const t=node('table');t.className='periodTable';
+    const head=node('tr');for(const label of ['区间','年化收益','最大回撤'])head.append(node('th',label));t.append(head);
+    for(const row of periods){
+      const tr=node('tr'),label=node('td',row.label);
+      if(!row.m)label.append(node('small','共同历史不足 · '+row.inception));
+      tr.append(label,node('td',row.m?pct(row.m.annual):''),node('td',row.m?pct(row.m.dd):''));t.append(tr);
+    }
+    card.append(t,node('p','全共同区间 · 10万元终值 '+(m?money(m.final)+' 元':'—')));
+  }else{
+    const main=node('div');main.className='fairMetrics';
+    for(const [label,value] of [['年化收益',m?pct(m.annual):''],['最大回撤',m?pct(m.dd):''],['10万元终值',m?money(m.final):'']]){
+      const item=node('div');item.append(node('small',label),node('b',value||'—'));main.append(item);
+    }
+    card.append(main);
   }
-  card.append(main);
   const details=node('details');details.append(node('summary','展开详情'));
   const box=node('div');box.className='fairExtra';
   for(const [label,value] of [...(m?[['波动率',pct(m.vol)],['夏普',decimal(m.sharpe)],['回撤峰值日',m.ddStart],
@@ -224,17 +273,23 @@ function metricCard(title,m,extra=[]){
 function viewResults(p,sets,codes){
   const years=Number($('period').value), ds=Engine.windowDates(p.common,years);
   const combos=$('comboCards'), singles=$('fundCards'), methods=$('methodCards');
-  combos.replaceChildren();singles.replaceChildren();methods.replaceChildren();
+  combos.replaceChildren();singles.replaceChildren();methods.replaceChildren();$('plotLegend').replaceChildren();
   $('plot').hidden=!ds.length;
-  if(!ds.length){
-    for(const box of [combos,singles,methods])box.append(node('p','共同净值历史不足所选年限。'));
-    return;
-  }
+  $('range').textContent='全共同区间 '+p.common[0]+' 至 '+p.common.at(-1)+' · 最晚成立 / 首条净值日 '+p.start+
+    (years&&ds.length?' · 所选区间 '+ds[0]+' 至 '+ds.at(-1):'');
   const lines=[];
   for(const [name,b] of Object.entries(sets)){
-    const m=Engine.simulate(p,b,ds);combos.append(metricCard(name,m));lines.push([name,m.values]);
+    const full=Engine.simulate(p,b,p.common);
+    const rows=periodRows(p.common,win=>Engine.simulate(p,b,win), '最晚成立 / 首条净值 '+p.start);
+    combos.append(metricCard(name,full,[],rows));
+    if(ds.length)lines.push([name,Engine.simulate(p,b,ds).values]);
   }
-  plot(ds,lines);
+  for(const [i,[name]] of lines.entries()){
+    const item=node('span'),swatch=node('i');swatch.style.background=plotColors[i];
+    item.append(swatch,node('span',name));$('plotLegend').append(item);
+  }
+  if(ds.length)plot(ds,lines);
+  else combos.append(node('p','共同净值历史不足所选曲线年限。'));
   const pageSize=4, pages=Math.ceil(codes.length/pageSize);
   fundPage=Math.min(fundPage,pages-1);
   if(pages>1){
@@ -245,19 +300,22 @@ function viewResults(p,sets,codes){
     controls.append(prev,node('span',(fundPage+1)+' / '+pages),next);singles.append(controls);
   }
   for(const c of codes.slice(fundPage*pageSize,(fundPage+1)*pageSize)){
-    const f=p.info[c],m=Engine.metrics(ds,Engine.single(p,c,ds));
-    const ownDates=Engine.windowDates(p.dates[c],years);
+    const f=p.info[c],m=Engine.metrics(p.common,Engine.single(p,c,p.common));
+    const ownDates=Engine.windowDates(p.dates[c],0);
     const own=ownDates.length?Engine.metrics(ownDates,Engine.single(p,c,ownDates)):null;
     const extra=[['成立日',f.inception||'未核实'],
-      [years?'各自近 '+years+' 年年化':'各自首条净值以来年化',own?pct(own.annual):'—'],
+      ['各自首条净值以来年化',own?pct(own.annual):'—'],
       ['币种口径',overseas(f)?'人民币净值含汇率影响':'人民币净值']];
     if(/ETF/i.test(f.name)&&!f.name.includes('联接')){
-      const e=Engine.etf(data,p,c,ds);
+      const e=Engine.etf(data,p,c,p.common);
       extra.push(['价格收益',e?pct(e.price):'暂无同日价格'],['净值收益',e?pct(e.unit):'—'],
         ['收益差',e?pct(e.gap):'—'],['期初 / 期末溢价',e?pct(e.open)+' / '+pct(e.close):'—']);
     }
-    singles.append(metricCard(c+' '+f.name,m,extra));
+    const rows=periodRows(p.common,win=>Engine.metrics(win,Engine.single(p,c,win)),
+      f.inception?'成立 '+f.inception:'首条净值 '+p.dates[c][0]);
+    singles.append(metricCard(c+' '+f.name,m,extra,rows));
   }
+  if(!ds.length){methods.append(node('p','共同净值历史不足所选年限。'));return}
   const names=Object.keys(sets);
   if(!names.includes(methodName))methodName=names[0];
   if(names.length>1){
@@ -273,8 +331,7 @@ function viewResults(p,sets,codes){
 }
 function plot(ds,lines){
   const canvas=$('plot'), ctx=canvas.getContext('2d'),w=canvas.width;
-  const colors=['#6de3c0','#91b5ff','#ffca76','#cb9dfa','#f68f99','#4ad2ec','#f6ac72','#a3eb8a','#89a2d0','#dc8ca7','#6fbcb6','#e2905b','#a0c8f4','#fee28c','#b9a6fc','#82dea3'];
-  const top=85+Math.ceil(lines.length/3)*40,bottom=680;
+  const top=85+lines.length*32,bottom=680;
   let min=1,max=1;
   for(const [,v] of lines)for(const x of v){min=Math.min(min,x/1e5);max=Math.max(max,x/1e5)}
   const pad=Math.max(.01,(max-min)*.08);min-=pad;max+=pad;
@@ -291,9 +348,9 @@ function plot(ds,lines){
     ctx.fillStyle='#acbdcf';ctx.fillText(ds[k],x(k)-Math.min(103,30+i*15),729);
   }
   lines.forEach(([name,v],i)=>{
-    ctx.fillStyle=ctx.strokeStyle=colors[i];
-    const left=40+(i%3)*480, h=92+Math.floor(i/3)*40;
-    ctx.fillRect(left,h-17,26,6);ctx.fillText(name.length>19?name.slice(0,18)+'…':name,left+37,h-6,425);
+    ctx.fillStyle=ctx.strokeStyle=plotColors[i];
+    const left=40,h=88+i*32;
+    ctx.fillRect(left,h-17,26,6);ctx.fillText(name,left+37,h-6,1380);
     ctx.lineWidth=i?3:6;ctx.beginPath();
     v.forEach((a,j)=>{if(j)ctx.lineTo(x(j),y(a/1e5));else ctx.moveTo(x(j),y(a/1e5))});
     ctx.stroke();
@@ -303,7 +360,7 @@ function plot(ds,lines){
 async function run(compare=false){
   const id=++runId;
   $('output').hidden=true;$('empty').hidden=false;
-  const sets=compare?presets:{'组合':basket};
+  const sets=compare?selectedSets():{[ $('name').value.trim()||'自选组合' ]:basket};
   const codes=[...new Set(Object.values(sets).flatMap(Engine.weights))];
   const missing=codes.filter(c=>!data.nav[c]?.length);
   if(missing.length){
@@ -312,9 +369,9 @@ async function run(compare=false){
     $('notice').textContent='';
   }
   const p=Engine.prepare(data,codes),ds=p.common,out=node('div');
-  const label=compare?'A / B / C 同期比较':($('name').value.trim()||'自选组合');
+  const label=compare?'所选 '+Object.keys(sets).length+' 个组合 · 同期比较':($('name').value.trim()||'自选组合');
   $('title').textContent=label;
-  $('range').textContent=ds[0]+' 至 '+ds.at(-1)+' · '+ds.length+' 个共同净值日 · 初始权重，一次投入，不再平衡';
+  $('range').textContent=ds[0]+' 至 '+ds.at(-1)+' · '+ds.length+' 个共同净值日 · 最晚成立 / 首条净值日 '+p.start+' · 一次投入，不再平衡';
   out.replaceChildren();csv=[[label],[$('range').textContent],[]];
   const base=Object.entries(sets).map(([n,b])=>[n,Engine.simulate(p,b,ds)]);
   const best=base.filter(([,m])=>m.sharpe!=null).sort((a,b)=>b[1].sharpe-a[1].sharpe)[0];
@@ -322,7 +379,7 @@ async function run(compare=false){
   renderView=()=>viewResults(p,sets,codes);
   $('period').value='0';methodName='';fundPage=0;selectTab('combo');
   const lines=base.map(([n,r])=>[n,r.values]);
-  const short=[0,1,3,5], period=y=>y?'近 '+y+' 年':'全共同区间';
+  const short=[0,1,2,3,5], period=y=>y?'近 '+y+' 年':'全共同区间';
   const scenario=[];
   for(const [n,b] of Object.entries(sets)){
     for(const staged of [false,true])for(const annual of [false,true]){
@@ -417,6 +474,7 @@ $('png').onclick=()=>$('plot').toBlob(blob=>download(URL.createObjectURL(blob),'
 $('print').onclick=()=>window.print();
 $('q').oninput=search;$('kind').onchange=search;
 $('run').onclick=()=>guard(()=>run());
+$('compareSelected').onclick=()=>guard(()=>run(true));
 $('equal').onclick=()=>{markEdited();equal()};
 $('name').oninput=invalidate;
 $('restoreTemplates').onclick=()=>{hidden=[];persistHidden();renderTemplates()};
