@@ -36,6 +36,11 @@ const server=http.createServer((req,res)=>{
       await page.locator('.latest b').waitFor({timeout:50000});
       assert.equal(await page.locator('.periodTable tr').count(),7);
       console.log(code,await page.locator('.latest').innerText(),await page.locator('article p').nth(1).innerText());
+      if(code==='006373'){
+        console.log('详情元数据',await page.locator('article p').first().innerText());
+        assert.ok(market.subscriptions?.[code]?.[0]);
+        assert.ok((await page.locator('article p').nth(1).innerText()).includes(market.subscriptions[code][0]));
+      }
       for(const n of ['近1月','近3月','近6月','近1年','近3年','成立以来']){
         await button(n).click();assert.equal(await button(n).getAttribute('aria-pressed'),'true');
       }

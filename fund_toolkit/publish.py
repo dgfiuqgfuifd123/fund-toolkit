@@ -83,10 +83,12 @@ def main():
     if args.upgrade and previous:
         from .store import now
         previous.pop("premium", None)
-        if not previous.get("subscriptions"):
+        if not previous.get("subscriptions") or len(previous["subscriptions"]) == 30000:
             previous["subscriptions"] = purchase_info(source.purchase())
             previous["subscription_time"] = now()
         print("申购状态覆盖", len(previous["subscriptions"]), "只基金")
+        print("目录", len(previous["funds"]), "申购缺失", sum(f["code"] not in previous["subscriptions"] for f in previous["funds"]))
+        print("申购核对", previous["subscriptions"].get("006373"))
         dest = Path(args.output)
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(json.dumps(previous, ensure_ascii=False, allow_nan=False), encoding="utf-8")

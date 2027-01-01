@@ -22,6 +22,11 @@ class ResponseTests(unittest.TestCase):
         self.assertEqual(row["申购状态"], "开放申购")
         self.assertEqual(row["日累计限定金额"], "10000000000")
 
+    def test_array_metadata(self):
+        text = 'var reData={datas:[["006373","测试","QDII",1,"01-01","限大额申购","","",1,50]],record:1};'
+        self.assertEqual(purchase_rows(text)[0]["日累计限定金额"], 50)
+        self.assertEqual(purchase_rows("var reData={datas:[],record:0};", True), [])
+
     def test_error_context_uses_original_position(self):
         text = 'var reData={datas:["' + 'x'*500 + '"],record:1};'
         output = io.StringIO()

@@ -59,9 +59,21 @@ def parse_payload(text):
     return value
 
 
-def purchase_rows(text):
+def purchase_rows(text, allow_empty=False):
     """将申购接口记录转换为明确命名的字段。"""
-    data = parse_payload(text)
+    # 东方财富尾部的 record 等元数据是 JS 键，只解码已知赋值中的 datas 数组。
+    match = re.match(r'^\s*var\s+reData\s*=\s*\{\s*datas\s*:\s*', text.lstrip("\ufeff"))
+    if match:
+        raw = text.lstrip("\ufeff")
+        try:
+            items, end = json.JSONDecoder().raw_decode(raw,match.end())
+        except json.JSONDecodeError as exc:
+            raise parse_error(raw,exc.pos,exc.msg) from exc
+        if not raw[end:].lstrip().startswith((",", "}")):
+            raise parse_error(raw,end,"申购数组尾部异常")
+        data = {"datas":items}
+    else:
+        data = parse_payload(text)
     if not isinstance(data, dict) or not isinstance(data.get("datas"), list):
         raise ValueError("申购接口缺少 datas 数组")
     rows = []
@@ -75,17 +87,17 @@ def purchase_rows(text):
         rows.append({"基金代码":symbol, "基金简称":str(fields[1]),
                      "基金类型":str(fields[2]), "申购状态":str(fields[5]),
                      "日累计限定金额":fields[9]})
-    if not rows:
+    if not rows and not allow_empty:
         raise ValueError("申购接口返回空记录")
     return rows
 
 
-def fetch_purchase_response():
+def fetch_purchase_response(page=1, size=50000):
     """读取东方财富公开申购接口，失败时保留正常的网络错误。"""
     import urllib.request
     import urllib.parse
     query = urllib.parse.urlencode(
-        {"t":"8","page":"1,50000","js":"reData","sort":"fcode,asc"})
+        {"t":"8","page":f"{page},{size}","js":"reData","sort":"fcode,asc"})
     request = urllib.request.Request(
         "https://fund.eastmoney.com/Data/Fund_JJJZ_Data.aspx?" + query,
         headers={"User-Agent":"Mozilla/5.0","Referer":"https://fund.eastmoney.com/"})
