@@ -180,3 +180,32 @@ a.holdRow:hover,a.holdRow:focus-visible{background:var(--wash);outline-offset:-2
 #trades td:first-child,#trades th:first-child{min-width:150px;text-align:left}
 .privacyNote{margin:8px 0}
 @media(max-width:760px){.rebInputs{grid-template-columns:1fr}.rebInputs article{padding:15px}}
+
+/* 数据日期和低覆盖区间提示。 */
+.navStamp{font-size:13px;margin:5px 0;color:var(--pale)}
+.weakPeriod td{background:#eef0ed!important;color:#626d66!important}
+.weakPeriod mark{color:var(--warning)}
+#expandBaskets{margin:8px 0}
+main,article,aside,.layout>*{min-width:0}
+.periodTable{white-space:normal;table-layout:fixed}
+.periodTable td,.periodTable th{overflow-wrap:anywhere}
+@media(max-width:590px){
+ main{padding-inline:12px}
+ button,.btn,select{min-height:42px}
+ .templateRow{gap:4px}
+ .templateRow button{padding:8px;white-space:normal}
+ .periodTable{font-size:13px}
+ .periodTable td,.periodTable th{padding:7px 3px}
+ #report .scroll{overflow:visible}
+ #report table{white-space:normal;table-layout:fixed;font-size:12px}
+ #report td,#report th{padding:4px 2px;overflow-wrap:anywhere;position:static}
+ #trades .scroll{overflow:visible}
+ #trades table,#trades tbody{display:block}
+ #trades tr:first-child{display:none}
+ #trades tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;margin:12px 0;padding:8px;gap:4px}
+ #trades td{display:block;border:0;position:static;min-width:0!important;padding:6px;text-align:left!important;overflow-wrap:anywhere}
+ #trades td::before{content:attr(data-label);display:block;font-size:12px;color:var(--pale)}
+ #trades td:first-child{grid-column:1/-1;font-weight:600}
+ #trades td:last-child{grid-column:1/-1}
+ .rebInputs .pair{flex-wrap:wrap}
+}

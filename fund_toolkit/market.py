@@ -112,15 +112,16 @@ def write_local(db, codes):
     (dest/"market.json").write_text(encoded, encoding="utf8")
     html = (SITE/"compare.html").read_text(encoding="utf8")
     html = re.sub(r"<nav>.*?</nav>", "", html)
-    html = html.replace('<script src="app.js?v=20270102"></script>',
-                        '<script>' + (SITE/"app.js?v=20270102").read_text(encoding="utf8") + '</script>')
-    html = html.replace('<link rel="stylesheet" href="compare.css?v=20270102">',
-                        '<style>'+ (SITE/"compare.css?v=20270102").read_text(encoding="utf8") +'</style>')
+    html = re.sub(r'<script src="app\.js(?:\?[^"]*)?"></script>',
+                  lambda _: '<script>' + (SITE/"app.js").read_text(encoding="utf8") + '</script>', html)
+    html = re.sub(r'<link rel="stylesheet" href="compare\.css(?:\?[^"]*)?">',
+                  lambda _: '<style>' + (SITE/"compare.css").read_text(encoding="utf8") + '</style>', html)
     inline = '<script type="application/json" id="embedded">'+encoded.replace("<",r"\u003c")+'</script>'
-    html = html.replace('<script src="engine.js?v=20270102"></script>',inline+'<script>'+
-        (SITE/"engine.js?v=20270102").read_text(encoding="utf8")+'</script>')
-    html = html.replace('<script src="compare.js?v=20270102"></script>','<script>const localPresets='+
-        json.dumps(PRESETS,ensure_ascii=False)+';\n'+(SITE/"compare.js?v=20270102").read_text(encoding="utf8")+'</script>')
+    html = re.sub(r'<script src="engine\.js(?:\?[^"]*)?"></script>', lambda _:
+        inline+'<script>'+(SITE/"engine.js").read_text(encoding="utf8")+'</script>', html)
+    html = re.sub(r'<script src="compare\.js(?:\?[^"]*)?"></script>', lambda _:
+        '<script>const localPresets='+json.dumps(PRESETS,ensure_ascii=False)+';\n'+
+        (SITE/"compare.js").read_text(encoding="utf8")+'</script>', html)
     (dest/"基金回测.html").write_text(html, encoding="utf8")
     print(dest/"基金回测.html")
 

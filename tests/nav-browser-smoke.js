@@ -116,8 +116,10 @@ const server=http.createServer((req,res)=>{
     assert.equal(await page.locator('.coverage').count(),21);
     assert.equal(await page.locator('#plotLegend > span').count(),3);
     assert.match(await page.locator('#conclusion').innerText(),/年化最高.*回撤最小.*夏普最高/);
-    const heights=await page.evaluate(()=>['plot','conclusion','holdings','comboCards'].map(id=>document.getElementById(id).getBoundingClientRect().top));
+    const heights=await page.evaluate(()=>['plot','conclusion','comboCards','holdings'].map(id=>document.getElementById(id).getBoundingClientRect().top));
     assert.ok(heights[0]<heights[1]&&heights[1]<heights[2]&&heights[2]<heights[3]);
+    assert.ok((await page.locator('#comboCards th').allTextContents()).includes('性价比'));
+    assert.ok(await page.locator('.navStamp, #navStamp').innerText());
     console.log(await page.locator('#range').innerText(),await page.locator('#conclusion').innerText());
     console.log(await page.locator('.fairCard').last().innerText());
     await check();
@@ -193,6 +195,21 @@ const server=http.createServer((req,res)=>{
     await page.route(url+'/api/portfolio',route=>route.fulfill({json:{error:'未配置持仓'}}));
     await page.goto(url+'/local-preview');
     await page.getByText('持仓尚未配置').waitFor();await checkTheme('本地首页');
+    await page.goto(url+'/rebalance.html');
+    await page.waitForFunction(()=>!document.getElementById('pasteHold').disabled);
+    await page.getByRole('button',{name:'文字导入持仓'}).click();
+    await page.locator('dialog[open] textarea').fill('006373 100.4、008706 200.2、017641 300.4');
+    await page.getByRole('button',{name:'预览清单'}).click();
+    await page.getByRole('button',{name:'确认替换持仓'}).click();
+    await page.getByRole('button',{name:'文字导入目标'}).click();
+    await page.locator('dialog[open] textarea').fill('006373 50% 008706 50%');
+    await page.getByRole('button',{name:'预览清单'}).click();
+    await page.getByRole('button',{name:'确认导入'}).click();
+    await page.setViewportSize({width:375,height:812});await check();
+    assert.match(await page.locator('#summary').innerText(),/总资产 601 元/);
+    await page.reload();await page.waitForFunction(()=>!document.getElementById('pasteHold').disabled);await check();
+    assert.equal(await page.locator('#holdRows input').count(),3);
+    console.log('移动端调仓卡片、取整汇总和刷新保存通过');
     assert.deepEqual(errors,[]);
     console.log('自选双向联动、模板恢复、三组合、卡片顺序、申购监控与手机宽度通过');
   }finally{await browser.close();server.close()}

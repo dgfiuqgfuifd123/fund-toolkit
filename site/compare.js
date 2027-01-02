@@ -27,7 +27,7 @@ function pickBox(type,name){
       if(selected.size>=5){input.checked=false;$('notice').textContent='最多同时比较 5 个组合。';return}
       selected.add(key);
     }else selected.delete(key);
-    $('notice').textContent='';updateSelection();
+    $('notice').textContent='';updateSelection();foldBaskets();
   };
   label.append(input);return label;
 }
@@ -102,11 +102,34 @@ function search(){
     $('q').value='';$('kind').value='';hits.replaceChildren();render();
   }));
 }
+// 最近使用记录只包含篮子名称和类型。
+const recentKey='fund-toolkit.recent.v1';
+let recent=[],expanded=false;
+try{recent=JSON.parse(localStorage.getItem(recentKey)||'[]');if(!Array.isArray(recent))recent=[]}catch{}
+function remember(type,name){
+  const key=pickKey(type,name);
+  recent=[key,...recent.filter(x=>x!==key)].slice(0,200);
+  try{localStorage.setItem(recentKey,JSON.stringify(recent))}catch{}
+  foldBaskets();
+}
+function foldBaskets(){
+  const rows=[...$('savedButtons').children,...$('presets').children];
+  const ordered=[...rows].sort((a,b)=>{
+    const rank=r=>recent.includes(r.dataset.key)?recent.indexOf(r.dataset.key):Infinity;
+    return rank(a)-rank(b)||0;
+  });
+  const visible=new Set(ordered.slice(0,5));
+  for(const row of rows)row.hidden=!expanded&&!visible.has(row)&&!selected.has(row.dataset.key);
+  const toggle=$('expandBaskets');toggle.hidden=rows.length<=5;
+  toggle.textContent=expanded?'收起至最近 5 个':'展开全部（'+rows.length+'）';
+  toggle.setAttribute('aria-expanded',String(expanded));
+}
+$('expandBaskets').onclick=()=>{expanded=!expanded;foldBaskets()};
 function listSaved(){
   const box=$('savedButtons');box.replaceChildren();
   for(const [name,b] of Object.entries(saved)){
-    const row=node('div');row.className='templateRow';
-    row.append(pickBox('saved',name),btn(name,()=>{load(b,name);return run()}),btn('复制为文字',()=>copyText(basketText(name,b))),btn('删除',async()=>{
+    const row=node('div');row.className='templateRow';row.dataset.key=pickKey('saved',name);
+    row.append(pickBox('saved',name),btn(name,()=>{remember('saved',name);load(b,name);return run()}),btn('复制为文字',()=>copyText(basketText(name,b))),btn('删除',async()=>{
       if(!await confirmChange('删除篮子','删除此浏览器中的篮子「'+name+'」？'))return;
       const next={...saved};delete next[name];
       try{localStorage.setItem(storageKey,JSON.stringify(next))}catch{throw Error('无法更新浏览器存储')}
@@ -114,6 +137,7 @@ function listSaved(){
     }));
     box.append(row);
   }
+  foldBaskets();
 }
 function load(b,name){
   Engine.weights(b);basket={...b};$('name').value=name;render();
@@ -131,13 +155,14 @@ function renderTemplates(){
   const box=$('presets');box.replaceChildren();
   for(const [name,set] of Object.entries(templates())){
     if(hidden.includes(name))continue;
-    const row=node('div');row.className='templateRow';
-    row.append(pickBox('template',name),btn(name,()=>{load(set,name);return run()}),btn('复制为文字',()=>copyText(basketText(name,b))),btn('删除',async()=>{
+    const row=node('div');row.className='templateRow';row.dataset.key=pickKey('template',name);
+    row.append(pickBox('template',name),btn(name,()=>{remember('template',name);load(set,name);return run()}),btn('复制为文字',()=>copyText(basketText(name,set))),btn('删除',async()=>{
       if(!await confirmChange('删除模板','删除预置模板「'+name+'」？可随时恢复。'))return;
       selected.delete(pickKey('template',name));invalidate();hidden.push(name);persistHidden();renderTemplates();updateSelection();
     }));
     box.append(row);
   }
+  foldBaskets();
   $('restoreTemplates').hidden=!hidden.some(n=>Object.hasOwn(templates(),n));
 }
 function persistHidden(){
@@ -146,6 +171,7 @@ function persistHidden(){
 }
 function setup(){
   funds=new Map(data.funds.map(f=>[f.code,f]));
+  updateNavStamp(data);
   $('stamp').textContent=funds.size.toLocaleString()+' 只基金 · '+Object.keys(data.nav).length+' 只已备行情 · '+data.generated.slice(0,10);
   $('kind').replaceChildren(new Option('全部类型',''));
   for (const t of new Set(['QDII',...data.funds.map(f=>f.type).filter(Boolean).sort()])) $('kind').add(new Option(t,t));
@@ -188,13 +214,15 @@ function portfolioCard(name,rows,color){
   card.append(node('p','全共同区间 · 10 万元终值 '+money(full.final)+' 元'));
   const table=node('table');table.className='periodTable';
   const head=node('tr');
-  for(const label of ['区间','年化收益','最大回撤'])head.append(node('th',label));
+  for(const label of ['区间','年化收益','最大回撤','性价比'])head.append(node('th',label));
   table.append(head);
   for(const row of rows){
     const tr=node('tr'),m=row.m;
-    tr.append(node('td',row.label),signedCell(node('td',pct(m?.annual)),m?.annual),signedCell(node('td',pct(m?.dd)),m?.dd));
+    const ratio=m&&Math.abs(m.dd)>1e-12?(m.annual/Math.abs(m.dd)).toFixed(2):'—';
+    tr.append(node('td',row.label),signedCell(node('td',pct(m?.annual)),m?.annual),signedCell(node('td',pct(m?.dd)),m?.dd),node('td',ratio));
+    if(row.weak)tr.classList.add('weakPeriod');
     const note=node('tr'),cell=node('td',row.count+' 只 · 覆盖 '+row.cover+' · 剔除 '+(row.excluded.join('、')||'无'));
-    cell.colSpan=3;cell.className='coverage';
+    cell.colSpan=4;cell.className='coverage';if(row.weak)note.classList.add('weakPeriod');
     if(row.weak)cell.append(node('mark','代表性不足'));
     if(!m)cell.append(node('small',row.count?'有效共同披露日不足':'无足期成分'));
     note.append(cell);table.append(tr,note);
@@ -300,10 +328,12 @@ async function run(compare=false,preview=null){
   const id=++runId;
   $('output').hidden=true;$('empty').hidden=false;
   const sets=preview|| (compare?selectedSets():{[$('name').value.trim()||'自选组合']:basket});
+  if(compare&&!preview)for(const key of selected){const [type,name]=JSON.parse(key);remember(type,name)}
   const codes=[...new Set(Object.values(sets).flatMap(Engine.weights))];
   const missing=codes.filter(c=>!data.nav[c]?.length);
   if(missing.length){
     try{await ensureNav(codes)}catch(e){throw Error('历史净值加载失败，请稍后重试。'+e.message)}
+    updateNavStamp(data);
     if(id!==runId)return;
     $('notice').textContent='';
   }
@@ -418,7 +448,7 @@ $('save').onclick=()=>guard(async()=>{
   // 仅保存基金代码和对应百分比权重。
   saved={...saved,[name]:Object.fromEntries(Object.entries(basket).map(([code,weight])=>[code,Number(weight)]))};
   try{localStorage.setItem(storageKey,JSON.stringify(saved))}catch{memoryOnly=true}
-  listSaved();$('notice').textContent=memoryOnly?'浏览器禁止持久化，当前仅在本页保存。':'已保存在此浏览器。';
+  remember('saved',name);listSaved();$('notice').textContent=memoryOnly?'浏览器禁止持久化，当前仅在本页保存。':'已保存在此浏览器。';
 });
 $('upload').onchange=async()=>{
   try{

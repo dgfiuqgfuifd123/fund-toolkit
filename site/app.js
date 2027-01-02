@@ -256,3 +256,13 @@ function importWatchDialog(apply){
     body.append(t,preview,msg,confirm,transferButton('取消',close));
   });
 }
+
+// 显示快照内实际净值的最新日期，单只基金日期以详情为准。
+function updateNavStamp(data){
+  const label=document.getElementById('navStamp');if(!label)return;
+  let latest='';
+  for(const points of Object.values(data.nav||{})){
+    const d=points?.at(-1)?.[0];if(typeof d==='string'&&d>latest)latest=d;
+  }
+  label.textContent=latest?'净值数据截至'+latest+'（已载入数据的最新日期）':'净值日期暂无数据';
+}

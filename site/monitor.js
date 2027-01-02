@@ -185,6 +185,7 @@ async function init(){
   }
   byCode=new Map(data.funds.map(f=>[f.code,f]));
   tracked=new Map((data.purchase||[]).map(r=>[r.code,r]));
+  updateNavStamp(data);
   el('stamp').textContent='目录更新 '+data.generated.slice(0,10);
   for(const kind of [...new Set(data.funds.map(f=>f.type).filter(Boolean))].sort())el('kind').add(new Option(kind,kind));
   el('query').oninput=el('kind').onchange=search;

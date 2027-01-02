@@ -1,5 +1,8 @@
 // 本地读取持仓计算结果，不向外部发送数据。
 (async()=>{
+  fetch('/api/market',{cache:'no-cache'}).then(r=>r.json()).then(updateNavStamp).catch(()=>{
+    document.getElementById('navStamp').textContent='净值日期加载失败';
+  });
   const total=document.getElementById('total'), notice=document.getElementById('notice');
   try{
     const r=await fetch('/api/portfolio',{cache:'no-store'}), p=await r.json();

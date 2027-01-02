@@ -4,11 +4,12 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>组合回测 · fund-toolkit</title>
-<link rel="stylesheet" href="compare.css?v=20270102">
+<link rel="stylesheet" href="compare.css?v=20270104">
 </head>
 <body>
 <main>
 <header><strong><i></i> fund-toolkit</strong><span id="stamp">读取行情中…</span></header>
+<p id="navStamp" class="navStamp">净值数据日期加载中…</p>
 <nav><a href="./">首页</a><a href="monitor.html#search">基金搜索</a><a href="monitor.html#watch">自选</a><a aria-current="page" href="compare.html">组合回测</a><a href="rebalance.html">调仓</a><a href="monitor.html">申购限额</a></nav>
 <div class="intro"><div><h1>组合回测</h1><p>初始资金 100,000 元 · 人民币计价 · 共同净值日</p></div>
 <label class="btn">导入行情 JSON<input id="upload" type="file" accept=".json" hidden></label></div>
@@ -20,6 +21,7 @@
 <button id="importBasket">文字导入</button>
 <div id="templateBox">
 <div id="presets"></div>
+<button id="expandBaskets" hidden>展开全部</button>
 <button id="restoreTemplates" hidden>恢复预置模板</button>
 </div>
 <button id="compareSelected" class="go" disabled>同窗口比较（0 / 5）</button>
@@ -41,14 +43,14 @@
 <div id="plotLegend" class="plotLegend" aria-label="曲线图例"></div>
 <canvas id="plot" width="1500" height="800" aria-label="组合累计净值曲线"></canvas>
 <section class="verdict"><small>全共同区间 · 历史结论</small><p id="conclusion"></p></section>
+<h3>分区间表现</h3>
+<p>各年限按历史足够的成分重新分配权重，覆盖率按原组合计算。低于 50% 时代表性不足。</p>
+<div id="comboCards"></div>
 <section id="holdings" aria-labelledby="holdTitle">
 <div class="pair"><h3 id="holdTitle">持仓分析</h3>
 <div id="holdPeriods" role="group" aria-label="成分累计收益区间"></div></div>
 <p id="holdBasis"></p><div id="holdGroups"></div>
 </section>
-<h3>分区间表现</h3>
-<p>各年限按历史足够的成分重新分配权重，覆盖率按原组合计算。低于 50% 时代表性不足。</p>
-<div id="comboCards"></div>
 <details id="reportBox"><summary>历史结论与计算口径</summary><div id="report"></div>
 <button id="print">打印一页结论 / 保存 PDF</button></details>
 </div>
@@ -59,7 +61,7 @@
 <h2 id="confirmTitle"></h2><p id="confirmText"></p>
 <form method="dialog"><button value="cancel" autofocus>取消</button><button class="primary" value="ok">确认</button></form>
 </dialog>
-<script src="engine.js?v=20270102"></script>
-<script src="app.js?v=20270102"></script>
-<script src="compare.js?v=20270102"></script>
+<script src="engine.js?v=20270104"></script>
+<script src="app.js?v=20270104"></script>
+<script src="compare.js?v=20270104"></script>
 </body></html>

@@ -35,8 +35,9 @@ function calculateRebalance(hold,target,subscriptions){
       if(limit>=1e10)limitText='源站大额标记，实际限额待确认';
       else {limitText=limit.toLocaleString('zh-CN')+' 元 / 日';if(change>0)days=Math.ceil(change/limit)}
     }else if(raw)limitText=raw+' · 限额未披露';
-    if(change>0)buy+=change;if(change<0)sell-=change;
-    return {code,amount,current:amount/sum*100,weight,desired,change,
+    const roundedChange=Math.sign(change)*Math.round(Math.abs(change));
+    if(roundedChange>0)buy+=roundedChange;if(roundedChange<0)sell-=roundedChange;
+    return {code,amount,current:amount/sum*100,weight,desired,change:roundedChange,
       tag:amount===0&&weight>0?'新建仓':amount>0&&weight===0?'清仓':'',
       limitText,days,paused:limitText.startsWith('暂停')};
   });
@@ -75,7 +76,8 @@ async function initRebalance(){
         diff.className=row.change>0?'gain':row.change<0?'loss':'';
         const limit=el('td',row.change<=0?'—':row.limitText+(row.days==null?'':' · 预计 '+row.days+' 天'));
         if(row.change>0&&row.paused)limit.className='changed';
-        tr.append(label,el('td',money(row.amount)),el('td',pct(row.current)),el('td',pct(row.weight)),el('td',money(row.desired)),diff,limit);t.append(tr);
+        tr.append(label,el('td',money(row.amount)),el('td',pct(row.current)),el('td',pct(row.weight)),el('td',money(row.desired)),diff,limit);
+        [...tr.children].forEach((cell,i)=>cell.dataset.label=['基金','现有金额','现有占比','目标占比','目标金额','差额','申购限额 / 天数'][i]);t.append(tr);
       }
       const scroll=el('div');scroll.className='scroll';scroll.append(t);table.append(scroll);
     }catch(e){summary.append(el('p',e.message))}
@@ -120,6 +122,7 @@ async function initRebalance(){
     const response=await fetch(marketPath(),{cache:'no-cache'});if(!response.ok)throw Error('行情目录读取失败');
     const data=await response.json();funds=new Map(data.funds.map(f=>[f.code,f]));
     subs=data.subscriptions||Object.fromEntries((data.purchase||[]).map(r=>[r.code,[r.raw_status||r.status,r.daily_limit]]));
+    updateNavStamp(data);
     $('stamp').textContent='申购快照 '+(data.subscription_time||data.generated||'日期未知');
     ready=true;for(const id of controls)$(id).disabled=false;rows();
   }catch(e){message(e.message+'，请刷新重试。');$('summary').replaceChildren(el('p','目录加载失败，请刷新重试。'));$('stamp').textContent='行情加载失败'}
