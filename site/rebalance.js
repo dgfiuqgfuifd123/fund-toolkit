@@ -16,17 +16,27 @@ function parseHoldings(text){
   }
   return rows;
 }
+// 按最大余数法分配整数元，余数相同优先金额较大的行。
+function allocateYuan(entries,total){
+  const parts=entries.map(([code,value])=>({code,value,units:Math.floor(value),remainder:value-Math.floor(value)}));
+  let left=total-parts.reduce((s,p)=>s+p.units,0);
+  const ordered=[...parts].sort((a,b)=>b.remainder-a.remainder||b.value-a.value||a.code.localeCompare(b.code));
+  for(let i=0;i<left;i++)ordered[i%ordered.length].units++;
+  return Object.fromEntries(parts.map(p=>[p.code,p.units]));
+}
 // 限额未知时不推测可买天数，暂停状态优先于数值限额。
 function calculateRebalance(hold,target,subscriptions){
   const sum=Object.values(hold).reduce((a,b)=>a+b,0);
   if(!(sum>0))throw Error('请填写大于零的总持仓金额');
   const totalWeight=Object.values(target).reduce((a,b)=>a+b,0);
   if(!Object.keys(target).length||Math.abs(totalWeight-100)>1e-8||Object.values(target).some(w=>!Number.isFinite(w)||w<=0))throw Error('目标权重必须为正且合计 100%');
+  const total=Math.round(sum);
+  const currentUnits=allocateYuan(Object.entries(hold),total);
+  const targetUnits=allocateYuan(Object.entries(target).map(([c,w])=>[c,total*w/totalWeight]),total);
   let buy=0,sell=0;
   const rows=[...new Set([...Object.keys(hold),...Object.keys(target)])].map(code=>{
-    const amount=hold[code]||0,weight=target[code]||0,desired=sum*weight/100;
-    const diff=desired-amount;
-    const change=Math.abs(diff)<1e-8?0:diff;
+    const amount=currentUnits[code]||0,weight=target[code]||0,desired=targetUnits[code]||0;
+    const change=desired-amount;
     const record=subscriptions[code],raw=record?.[0]||'',limit=record?.[1];
     let days=null,limitText='限额未披露';
     if(/暂停|停止/.test(raw)||limit===0){
@@ -35,15 +45,14 @@ function calculateRebalance(hold,target,subscriptions){
       if(limit>=1e10)limitText='源站大额标记，实际限额待确认';
       else {limitText=limit.toLocaleString('zh-CN')+' 元 / 日';if(change>0)days=Math.ceil(change/limit)}
     }else if(raw)limitText=raw+' · 限额未披露';
-    const roundedChange=Math.sign(change)*Math.round(Math.abs(change));
-    if(roundedChange>0)buy+=roundedChange;if(roundedChange<0)sell-=roundedChange;
-    return {code,amount,current:amount/sum*100,weight,desired,change:roundedChange,
-      tag:amount===0&&weight>0?'新建仓':amount>0&&weight===0?'清仓':'',
+    if(change>0)buy+=change;if(change<0)sell-=change;
+    return {code,amount,current:total?amount/total*100:0,weight,desired,change,
+      tag:!(hold[code]>0)&&weight>0?'新建仓':hold[code]>0&&weight===0?'清仓':'',
       limitText,days,paused:limitText.startsWith('暂停')};
   });
-  return {sum,buy,sell,rows};
+  return {sum:total,buy,sell,rows};
 }
-if(typeof module!=='undefined')module.exports={parseHoldings,calculateRebalance};
+if(typeof module!=='undefined')module.exports={parseHoldings,calculateRebalance,allocateYuan};
 if(typeof document!=='undefined')initRebalance();
 async function initRebalance(){
   const $=id=>document.getElementById(id);

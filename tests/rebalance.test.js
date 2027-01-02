@@ -18,3 +18,14 @@ console.log('调仓金额、清仓、新建仓、限额天数及未知限额测�
 const rounded=calculateRebalance({'000001':100.4,'000002':100.4,'000003':100.4},{'000004':100},{});
 assert.equal(rounded.sell,rounded.rows.filter(r=>r.change<0).reduce((a,r)=>a-r.change,0));
 assert.equal(rounded.buy,rounded.rows.filter(r=>r.change>0).reduce((a,r)=>a+r.change,0));
+
+for(const h of [
+ {'000001':100.4,'000002':100.4,'000003':100.4},
+ {'000001':9213.5,'000002':8253.2,'000003':1103.3},
+ {'000001':1,'000002':2,'000003':3}
+]){
+ const r=calculateRebalance(h,{'000001':33.33,'000002':33.33,'000004':33.34},{});
+ assert.equal(r.rows.reduce((a,x)=>a+x.amount,0),r.sum);
+ assert.equal(r.rows.reduce((a,x)=>a+x.desired,0),r.sum);
+ assert.equal(r.buy,r.sell);
+}

@@ -118,13 +118,17 @@ function foldBaskets(){
     const rank=r=>recent.includes(r.dataset.key)?recent.indexOf(r.dataset.key):Infinity;
     return rank(a)-rank(b)||0;
   });
-  const visible=new Set(ordered.slice(0,5));
-  for(const row of rows)row.hidden=!expanded&&!visible.has(row)&&!selected.has(row.dataset.key);
-  const toggle=$('expandBaskets');toggle.hidden=rows.length<=5;
+  const query=$('basketSearch').value.trim().toLocaleLowerCase();
+  const matches=ordered.filter(r=>JSON.parse(r.dataset.key)[1].toLocaleLowerCase().includes(query));
+  const visible=new Set(query?matches:ordered.slice(0,5));
+  for(const row of rows)row.hidden=query?!visible.has(row):!expanded&&!visible.has(row)&&!selected.has(row.dataset.key);
+  $('basketSearchStatus').textContent=query?'找到 '+matches.length+' 个篮子':'';
+  const toggle=$('expandBaskets');toggle.hidden=!!query||rows.length<=5;
   toggle.textContent=expanded?'收起至最近 5 个':'展开全部（'+rows.length+'）';
   toggle.setAttribute('aria-expanded',String(expanded));
 }
 $('expandBaskets').onclick=()=>{expanded=!expanded;foldBaskets()};
+$('basketSearch').oninput=foldBaskets;
 function listSaved(){
   const box=$('savedButtons');box.replaceChildren();
   for(const [name,b] of Object.entries(saved)){

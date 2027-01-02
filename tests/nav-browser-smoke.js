@@ -99,6 +99,10 @@ const server=http.createServer((req,res)=>{
     assert.equal(await page.getByRole('tab').count(),0);
     await check();
     await page.locator('#name').fill('测试2');await button('保存').click();
+    await page.locator('#basketSearch').fill('测试2');
+    assert.equal(await page.locator('.templateRow:visible').count(),1);
+    assert.match(await page.locator('#basketSearchStatus').innerText(),/找到 1 个/);
+    await page.locator('#basketSearch').fill('');
     const B=page.locator('#presets .templateRow').filter({hasText:'B 四类等权'});
     await B.getByText('删除').click();await page.getByRole('dialog').waitFor();
     await checkTheme('确认弹窗');
