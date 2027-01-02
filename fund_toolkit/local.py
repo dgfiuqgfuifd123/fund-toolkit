@@ -78,7 +78,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_error(404)
         elif path in ("/","/index.html","/compare.html","/compare.css","/compare.js",
                       "/engine.js","/presets.json","/app.js","/style.css","/local.js","/local.css",
-                      "/monitor.html","/monitor.js"):
+                      "/monitor.html","/monitor.js","/rebalance.html","/rebalance.js"):
             if path in ("/","/index.html"):
                 self.send_file(ROOT/"local/index.html","text/html; charset=utf-8")
             else:
@@ -140,7 +140,7 @@ def create_app():
     def asset(filename):
         from flask import abort
         allowed = {"compare.html","compare.css","compare.js","engine.js","presets.json",
-                   "app.js","style.css","local.js","local.css","monitor.html","monitor.js"}
+                   "app.js","style.css","local.js","local.css","monitor.html","monitor.js","rebalance.html","rebalance.js"}
         if filename not in allowed:
             abort(404)
         return send_from_directory(ROOT/"site",filename)

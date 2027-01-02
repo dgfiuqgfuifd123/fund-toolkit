@@ -27,6 +27,7 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/nav-test/node_modules
         run: |
+          node tests/rebalance.test.js
           node tests/engine.test.js
           node tests/compare-ui.test.js
           git fetch --depth=1 origin fund-toolkit-data
