@@ -51,7 +51,9 @@ async function initRebalance(){
   const message=t=>$('message').textContent=t;
   const money=n=>Math.round(n).toLocaleString('zh-CN');
   const pct=n=>Number(n.toFixed(1))+'%';
-  let hold={},target={},funds=new Map(),subs={};
+  let hold={},target={},funds=new Map(),subs={},ready=false;
+  const controls=['pasteHold','pasteTarget','loadTarget','searchFund','exportTarget','savedTarget'];
+  for(const id of controls)$(id).disabled=true;
   function read(key){try{const v=JSON.parse(localStorage.getItem(key)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch{return {}}}
   function persist(){
     try{localStorage.setItem(rebHoldKey,JSON.stringify(hold));localStorage.setItem(rebTargetKey,JSON.stringify(target))}
@@ -60,6 +62,7 @@ async function initRebalance(){
   function name(c){return (funds.get(c)?.name||'目录未收录')+' · '+c}
   function drawResult(){
     const summary=$('summary'),table=$('trades');summary.replaceChildren();table.replaceChildren();
+    if(!ready){summary.append(el('p','正在加载基金目录和限额…'));return}
     try{
       const r=calculateRebalance(hold,target,subs);
       summary.append(el('p','总资产 '+money(r.sum)+' 元 · 需买入 '+money(r.buy)+' 元 · 需卖出 '+money(r.sell)+' 元'));
@@ -118,6 +121,6 @@ async function initRebalance(){
     const data=await response.json();funds=new Map(data.funds.map(f=>[f.code,f]));
     subs=data.subscriptions||Object.fromEntries((data.purchase||[]).map(r=>[r.code,[r.raw_status||r.status,r.daily_limit]]));
     $('stamp').textContent='申购快照 '+(data.subscription_time||data.generated||'日期未知');
-    rows();
-  }catch(e){message(e.message+'，限额暂不可用。');$('stamp').textContent='行情加载失败'}
+    ready=true;for(const id of controls)$(id).disabled=false;rows();
+  }catch(e){message(e.message+'，请刷新重试。');$('summary').replaceChildren(el('p','目录加载失败，请刷新重试。'));$('stamp').textContent='行情加载失败'}
 }
